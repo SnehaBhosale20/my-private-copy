@@ -9,6 +9,7 @@ import DataSync from "./pages/DataSync.jsx";
 import LanguageSelector from "./components/LanguageSelector.jsx";
 import VoiceCommand from "./components/VoiceCommand.jsx";
 import { useSettings } from "./context/SettingsContext.jsx";
+import { getLocaleForLang } from "./utils/translations.js";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ResponsiveContainer,
@@ -493,8 +494,8 @@ const FLEXIBILITY_SHORT_LABELS = {
   100: "Freeze",
 };
 
-const getFlexibilityLabel = (val) => {
-  return `${val}% Cut`;
+const getFlexibilityLabel = (val, tFn) => {
+  return `${val}% ${(tFn ? tFn("Cut") : "Cut")}`;
 };
 
 const getTransactionCategoryBadge = (category) => {
@@ -805,7 +806,7 @@ function AnimatedNumber({ value }) {
     return () => cancelAnimationFrame(animId);
   }, [value]);
 
-  return <span>₹{displayValue.toLocaleString()}</span>;
+  return <span>₹{displayValue.toLocaleString("en-IN")}</span>;
 }
 
 // ============================================================================
@@ -813,6 +814,7 @@ function AnimatedNumber({ value }) {
 // ============================================================================
 
 const DataSyncVaultUploadWidget = ({ isDarkMode, className = "" }) => {
+  const { t } = useSettings();
   const fileInputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -889,10 +891,10 @@ const DataSyncVaultUploadWidget = ({ isDarkMode, className = "" }) => {
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-            Data Sync Vault
+            {t("Data Sync Vault")}
           </h3>
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-            Smart liquidity sync with autoshield.
+            {t("Smart liquidity sync with autoshield.")}
           </p>
         </div>
         <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-emerald-950/60 border border-slate-200/50 dark:border-emerald-800/40 flex items-center justify-center text-slate-600 dark:text-emerald-400 shadow-2xs shrink-0">
@@ -906,7 +908,7 @@ const DataSyncVaultUploadWidget = ({ isDarkMode, className = "" }) => {
         <div className="absolute top-0 left-3 right-3 h-20 rounded-2xl bg-slate-800 dark:bg-slate-900 border border-slate-700/60 shadow-md opacity-85 transform -rotate-1 flex items-start justify-between px-4 pt-2">
           <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-400">
             <Lock className="w-3 h-3 text-slate-400" />
-            <span>LOCKED RESERVE VAULT</span>
+            <span>{t("LOCKED RESERVE VAULT")}</span>
           </div>
           <span className="text-[10px] font-mono text-emerald-400 font-bold">#4921</span>
         </div>
@@ -941,14 +943,14 @@ const DataSyncVaultUploadWidget = ({ isDarkMode, className = "" }) => {
             {/* DATA VAULT */}
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/70 border border-emerald-400/30 text-[10px] font-bold text-emerald-200 tracking-wider">
               <Shield className="w-3 h-3 text-emerald-400" />
-              <span>DATA VAULT</span>
+              <span>{t("DATA VAULT")}</span>
             </div>
           </div>
 
           {/* Middle row: Monospace DRAG & DROP FILES HERE */}
           <div className="my-3 sm:my-3.5 text-center py-1">
             <p className="font-mono font-bold text-white text-xs sm:text-sm tracking-widest drop-shadow-sm">
-              DRAG & DROP FILES HERE
+              {t("DRAG & DROP FILES HERE")}
             </p>
           </div>
 
@@ -956,7 +958,7 @@ const DataSyncVaultUploadWidget = ({ isDarkMode, className = "" }) => {
           <div className="flex items-end justify-between pt-1 border-t border-emerald-600/30">
             <div>
               <span className="text-[9px] uppercase tracking-wider text-emerald-200/70 font-semibold block">
-                SUPPORTED FORMATS
+                {t("SUPPORTED FORMATS")}
               </span>
               <span className="text-xs font-bold text-white tracking-wide">
                 CSV, JSON
@@ -964,11 +966,11 @@ const DataSyncVaultUploadWidget = ({ isDarkMode, className = "" }) => {
             </div>
             <div className="text-right">
               <span className="text-[9px] uppercase tracking-wider text-emerald-200/70 font-semibold block">
-                STATUS
+                {t("STATUS")}
               </span>
               <span className="text-xs font-bold text-emerald-300 tracking-wide flex items-center justify-end gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                READY
+                {t("READY")}
               </span>
             </div>
           </div>
@@ -980,10 +982,10 @@ const DataSyncVaultUploadWidget = ({ isDarkMode, className = "" }) => {
         {/* Light gray pill container */}
         <div className="bg-slate-50 dark:bg-[#072418] border border-slate-100 dark:border-emerald-800/30 rounded-xl px-4 py-2 flex items-center justify-between text-xs mt-3.5 mb-3">
           <span className="font-medium text-slate-600 dark:text-zinc-300">
-            Target Analysis Engine
+            {t("Target Analysis Engine")}
           </span>
           <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono flex items-center gap-1">
-            Ready ••
+            {t("Ready")} ••
           </span>
         </div>
 
@@ -996,7 +998,7 @@ const DataSyncVaultUploadWidget = ({ isDarkMode, className = "" }) => {
             className="bg-emerald-950 hover:bg-emerald-900 dark:bg-[#042416] dark:hover:bg-[#05321f] text-white font-bold text-xs sm:text-sm py-2.5 px-3 sm:px-4 rounded-full flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-98"
           >
             <ArrowUp className="w-3.5 h-3.5" />
-            <span>Upload Files</span>
+            <span>{t("Upload Files")}</span>
           </button>
 
           {/* Secondary Button (Light Gray) */}
@@ -1007,7 +1009,7 @@ const DataSyncVaultUploadWidget = ({ isDarkMode, className = "" }) => {
             className="bg-slate-200 hover:bg-slate-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-bold text-xs sm:text-sm py-2.5 px-3 sm:px-4 rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98"
           >
             <Lock className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
-            <span>Sync Limits</span>
+            <span>{t("Sync Limits")}</span>
           </button>
         </div>
 
@@ -1089,7 +1091,7 @@ const SpendingRingWidget = ({ isDarkMode, dashboardData, timeHorizon }) => {
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white flex items-center gap-2">
                   <PieChart className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                  Animated Spending Ring
+                  {t("Animated Spending Ring")}
                 </h2>
                 <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 dark:bg-emerald-400/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 dark:border-emerald-400/40 flex items-center gap-1">
                   <Sparkles className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
@@ -1099,8 +1101,8 @@ const SpendingRingWidget = ({ isDarkMode, dashboardData, timeHorizon }) => {
             </div>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
               {isAnnual
-                ? "Aggregated 12-month spending across all active categories in 2026."
-                : "Hover category segments to inspect dynamic spend pulse."}
+                ? t("Aggregated 12-month spending across all active categories in 2026.")
+                : t("Hover category segments to inspect dynamic spend pulse.")}
             </p>
 
             {/* Time Controls: Live Horizon Toggle + 2026 Annual Overview Toggle + 12-Month Pill Strip */}
@@ -1118,7 +1120,7 @@ const SpendingRingWidget = ({ isDarkMode, dashboardData, timeHorizon }) => {
                 }`}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span>{timeHorizon || "Weekly"} Scale</span>
+                <span>{t(timeHorizon || "Weekly")} {t("Scale")}</span>
               </button>
 
               {/* Prominent 2026 Annual Overview Toggle */}
@@ -1134,7 +1136,7 @@ const SpendingRingWidget = ({ isDarkMode, dashboardData, timeHorizon }) => {
                 }`}
               >
                 <Sparkles className={`w-3.5 h-3.5 ${isAnnual ? "text-amber-300" : "text-emerald-500"}`} />
-                <span>2026 Annual</span>
+                <span>{t("2026 Annual")}</span>
               </button>
 
               {/* 12-Month Scrollable Pill Strip */}
@@ -1155,7 +1157,7 @@ const SpendingRingWidget = ({ isDarkMode, dashboardData, timeHorizon }) => {
                           : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
                       }`}
                     >
-                      {short}
+                      {t(short)}
                     </button>
                   );
                 })}
@@ -1263,16 +1265,16 @@ const SpendingRingWidget = ({ isDarkMode, dashboardData, timeHorizon }) => {
                     className="flex flex-col items-center justify-center"
                   >
                     <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 dark:text-zinc-500">
-                      {selectedTimeframe === "horizon" ? `${timeHorizon || "Weekly"} Dynamic Spend` : isAnnual ? "2026 Annual Spend" : "Monthly Spend"}
+                      {selectedTimeframe === "horizon" ? `${t(timeHorizon || "Weekly")} ${t("Dynamic Spend")}` : isAnnual ? t("2026 Annual Spend") : t("Monthly Spend")}
                     </span>
                     <span className="text-xl sm:text-2xl font-black tracking-tight text-zinc-900 dark:text-white mt-0.5">
                       <AnimatedNumber value={activeData?.total || 0} />
                     </span>
                     <span className="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 dark:bg-emerald-400/20 border border-emerald-500/20 dark:border-emerald-400/40">
                       {selectedTimeframe === "horizon"
-                        ? `${timeHorizon || "Weekly"} Scale • ₹${((activeData?.total || 0)).toLocaleString()}`
+                        ? `${t(timeHorizon || "Weekly")} ${t("Scale")} • ₹${((activeData?.total || 0)).toLocaleString()}`
                         : isAnnual
-                        ? `12-Mo Total • ₹${(((activeData?.total || 0) / 100000)).toFixed(2)}L`
+                        ? `${t("12-Mo Total")} • ₹${(((activeData?.total || 0) / 100000)).toFixed(2)}L`
                         : `${selectedTimeframe} 2026`}
                     </span>
                   </motion.div>
@@ -1299,7 +1301,7 @@ const SpendingRingWidget = ({ isDarkMode, dashboardData, timeHorizon }) => {
               </div>
               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                 <Sparkles className="w-3 h-3 text-emerald-500" />
-                Grade A • Strong
+                {t("Grade A • Strong")}
               </span>
             </div>
 
@@ -1352,7 +1354,7 @@ const SpendingRingWidget = ({ isDarkMode, dashboardData, timeHorizon }) => {
                     {t("Optimal Runway")}
                   </span>
                   <span className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400">
-                    98.2% Safe
+                    {t("98.2% Safe")}
                   </span>
                 </div>
                 {/* Progress Bar */}
@@ -1363,7 +1365,7 @@ const SpendingRingWidget = ({ isDarkMode, dashboardData, timeHorizon }) => {
                   />
                 </div>
                 <p className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
-                  Zero cash gap detected for current horizon
+                  {t("Zero cash gap detected for current horizon")}
                 </p>
               </div>
             </div>
@@ -1383,7 +1385,7 @@ const SpendingRingWidget = ({ isDarkMode, dashboardData, timeHorizon }) => {
                   {t("Debt Safety")}
                 </span>
                 <span className="text-xs font-black text-zinc-800 dark:text-zinc-200">
-                  100% Fenced
+                  {t("100% Fenced")}
                 </span>
               </div>
               <div className="bg-white/60 dark:bg-[#061d12]/50 rounded-lg p-2 border border-gray-100 dark:border-emerald-900/40 text-center">
@@ -1391,7 +1393,7 @@ const SpendingRingWidget = ({ isDarkMode, dashboardData, timeHorizon }) => {
                   {t("Risk Index")}
                 </span>
                 <span className="text-xs font-black text-teal-600 dark:text-teal-400">
-                  0.0% Gap
+                  {t("0.0% Gap")}
                 </span>
               </div>
             </div>
@@ -1406,17 +1408,17 @@ const SpendingRingWidget = ({ isDarkMode, dashboardData, timeHorizon }) => {
               <div className="flex items-center justify-between mb-3">
                 <div>
                   <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
-                    <span>Category Breakdown</span>
+                    <span>{t("Category Breakdown")}</span>
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-[#061d12] text-zinc-600 dark:text-zinc-400">
-                      {activeData?.categories?.length || 0} Items
+                      {activeData?.categories?.length || 0} {t("Items")}
                     </span>
                   </h3>
                   <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
-                    Detailed ledger with proportional volume share
+                    {t("Detailed ledger with proportional volume share")}
                   </p>
                 </div>
                 <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
-                  Total: ₹{(activeData?.total || 0).toLocaleString()}
+                  {t("Total:")} ₹{(activeData?.total || 0).toLocaleString()}
                 </span>
               </div>
 
@@ -1487,9 +1489,9 @@ const SpendingRingWidget = ({ isDarkMode, dashboardData, timeHorizon }) => {
           </div>
 
           <div className="pt-3 border-t border-gray-100 dark:border-emerald-800/40 flex items-center justify-between text-[11px] text-zinc-400 dark:text-zinc-500">
-            <span>Hover card to highlight ring segment</span>
+            <span>{t("Hover card to highlight ring segment")}</span>
             <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-              {isAnnual ? "Full 2026 Overview" : `${selectedTimeframe} 2026`}
+              {isAnnual ? t("Full 2026 Overview") : `${t(selectedTimeframe)} 2026`}
             </span>
           </div>
         </div>
@@ -1645,9 +1647,10 @@ const InteractiveBillCalendarWidget = ({ isDarkMode, setActiveTab, dashboardData
   const [newBillAmount, setNewBillAmount] = useState("");
   const [newBillCategory, setNewBillCategory] = useState("Debt Payment");
 
+  const { currentLanguage, t } = useSettings();
   const viewYear = viewDate.getFullYear();
   const viewMonth = viewDate.getMonth();
-  const monthName = viewDate.toLocaleString("default", { month: "long" });
+  const monthName = viewDate.toLocaleString(getLocaleForLang(currentLanguage), { month: "long" });
 
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
   const firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay();
@@ -1712,16 +1715,16 @@ const InteractiveBillCalendarWidget = ({ isDarkMode, setActiveTab, dashboardData
             </div>
             <div>
               <h2 className="text-sm font-bold tracking-tight text-zinc-900 dark:text-white">
-                Locked Path & Bill Calendar
+                {t("Locked Path & Bill Calendar")}
               </h2>
               <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
-                Auto-synced from transactions & manual overrides
+                {t("Auto-synced from transactions & manual overrides")}
               </p>
             </div>
           </div>
           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 dark:bg-emerald-400/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 dark:border-emerald-400/40 flex items-center gap-1">
             <Lock className="w-2.5 h-2.5" />
-            Autoshield
+            {t("Autoshield")}
           </span>
         </div>
 
@@ -1750,11 +1753,11 @@ const InteractiveBillCalendarWidget = ({ isDarkMode, setActiveTab, dashboardData
           <div className="flex items-center gap-2.5 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">
             <span className="inline-flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-xs" />
-              Auto-Sync
+              {t("Auto-Sync")}
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shadow-xs" />
-              Manual
+              {t("Manual")}
             </span>
           </div>
         </div>
@@ -1764,7 +1767,7 @@ const InteractiveBillCalendarWidget = ({ isDarkMode, setActiveTab, dashboardData
           <div className="grid grid-cols-7 gap-1 text-center mb-1">
             {weekDayLabels.map((wd) => (
               <span key={wd} className="text-[10px] font-bold text-zinc-400 dark:text-zinc-500 py-0.5">
-                {wd}
+                {t(wd)}
               </span>
             ))}
           </div>
@@ -1832,7 +1835,7 @@ const InteractiveBillCalendarWidget = ({ isDarkMode, setActiveTab, dashboardData
               <span>{monthName} {selectedDay}, {viewYear}</span>
               {selectedDateBills.length > 0 && (
                 <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
-                  {selectedDateBills.length} Bill{selectedDateBills.length > 1 ? "s" : ""}
+                  {selectedDateBills.length} {t(selectedDateBills.length > 1 ? "Bills" : "Bill")}
                 </span>
               )}
             </span>
@@ -1843,7 +1846,7 @@ const InteractiveBillCalendarWidget = ({ isDarkMode, setActiveTab, dashboardData
                 className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-300 flex items-center gap-1 transition-colors"
               >
                 <PlusCircle className="w-3 h-3" />
-                Add Bill
+                {t("Add Bill")}
               </button>
             )}
           </div>
@@ -1887,9 +1890,9 @@ const InteractiveBillCalendarWidget = ({ isDarkMode, setActiveTab, dashboardData
                   onChange={(e) => setNewBillCategory(e.target.value)}
                   className="px-2 py-1 rounded-lg border border-gray-200 dark:border-zinc-700 text-xs bg-transparent dark:text-white"
                 >
-                  <option value="Debt Payment">Debt Payment</option>
-                  <option value="Housing">Housing</option>
-                  <option value="Utilities">Utilities</option>
+                  <option value="Debt Payment">{t("Debt Payment")}</option>
+                  <option value="Housing">{t("Housing")}</option>
+                  <option value="Utilities">{t("Utilities")}</option>
                   <option value="Subscriptions">Subscriptions</option>
                 </select>
                 <button
@@ -1951,15 +1954,15 @@ const InteractiveBillCalendarWidget = ({ isDarkMode, setActiveTab, dashboardData
                       <span className="inline-flex items-center gap-1">
                         {b.source === "auto" ? (
                           <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                            <span className="w-1 h-1 rounded-full bg-emerald-500" /> Auto-Sync
+                            <span className="w-1 h-1 rounded-full bg-emerald-500" /> {t("Auto-Sync")}
                           </span>
                         ) : (
                           <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1">
-                            <span className="w-1 h-1 rounded-full bg-amber-400" /> Manual
+                            <span className="w-1 h-1 rounded-full bg-amber-400" /> {t("Manual")}
                           </span>
                         )}
                         <span className="text-[9px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
-                          <Lock className="w-2.5 h-2.5" /> Locked
+                          <Lock className="w-2.5 h-2.5" /> {t("Locked")}
                         </span>
                       </span>
                     </div>
@@ -2009,11 +2012,11 @@ const InteractiveBillCalendarWidget = ({ isDarkMode, setActiveTab, dashboardData
         <div className="mt-3 p-2.5 rounded-2xl bg-emerald-50/70 dark:bg-[#061d12]/80 border border-emerald-200/60 dark:border-emerald-800/50 flex items-start gap-2 shadow-2xs">
           <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
           <p className="text-[11px] leading-relaxed text-zinc-700 dark:text-zinc-300">
-            These ring-fenced bills are already deducted from your{" "}
+            {t("These ring-fenced bills are already deducted from your")}{" "}
             <strong className="font-extrabold text-emerald-800 dark:text-emerald-400">
-              ₹{(dashboardData?.liquid_balance ?? 12450).toLocaleString()} Safe-to-Spend
+              ₹{(dashboardData?.liquid_balance ?? 12450).toLocaleString()} {t("Safe-to-Spend")}
             </strong>{" "}
-            balance.
+            {t("balance.")}
           </p>
         </div>
       </div>
@@ -2024,14 +2027,14 @@ const InteractiveBillCalendarWidget = ({ isDarkMode, setActiveTab, dashboardData
           onClick={() => setActiveTab("Transactions")}
           className="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 dark:hover:text-emerald-300 transition-colors flex items-center gap-1.5 group cursor-pointer"
         >
-          <span>View Full Ledger</span>
+          <span>{t("View Full Ledger")}</span>
           <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
         </button>
         <button
           onClick={() => setActiveTab("Subscriptions")}
           className="text-[11px] font-semibold text-zinc-400 hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300 transition-colors cursor-pointer"
         >
-          Manage Bills →
+          {t("Manage Bills →")}
         </button>
       </div>
     </div>
@@ -2057,6 +2060,11 @@ export default function App() {
       if (p.includes("subscrip") || p.includes("bill")) return "Subscriptions";
       if (p.includes("scenario") || p.includes("simulat")) return "Scenarios";
       if (p.includes("data-sync") || p.includes("sync")) return "Data Sync";
+      if (p.includes("transact")) return "Transactions";
+      if (p.includes("action-plan") || p.includes("plan")) return "Action Plan";
+      if (p.includes("copilot")) return "Co-Pilot";
+      if (p.includes("review")) return "Review";
+      if (p.includes("benchmark")) return "Benchmark";
     }
     return "Dashboard";
   });
@@ -2069,6 +2077,16 @@ export default function App() {
       setActiveTab("Scenarios");
     } else if (p === "/data-sync" || p === "/datasync" || p === "/sync") {
       setActiveTab("Data Sync");
+    } else if (p === "/transactions") {
+      setActiveTab("Transactions");
+    } else if (p === "/action-plan" || p === "/plan") {
+      setActiveTab("Action Plan");
+    } else if (p === "/copilot") {
+      setActiveTab("Co-Pilot");
+    } else if (p === "/review") {
+      setActiveTab("Review");
+    } else if (p === "/benchmark") {
+      setActiveTab("Benchmark");
     } else if (p === "/" || p === "/dashboard") {
       setActiveTab("Dashboard");
     }
@@ -2487,12 +2505,12 @@ export default function App() {
                     </div>
                     <p className="text-xs text-emerald-100/90 mt-1 font-medium">
                       {timeHorizon === "Weekly"
-                        ? "7-day pace: ₹415/day (₹2,905/wk safe)"
+                        ? t("7-day pace: ₹415/day (₹2,905/wk safe)")
                         : timeHorizon === "Monthly"
-                        ? "Monthly pace: ₹12,450 safe headroom"
+                        ? t("Monthly pace: ₹12,450 safe headroom")
                         : timeHorizon === "6-Month"
-                        ? "6-month runway: 4.8 months safe floor"
-                        : "Annual safe headroom: ₹1,49,400 pace"}
+                        ? t("6-month runway: 4.8 months safe floor")
+                        : t("Annual safe headroom: ₹1,49,400 pace")}
                     </p>
                   </div>
                   <div className="mt-3 pt-2.5 border-t border-white/20 flex items-center justify-between text-[11px] text-emerald-100/80">
@@ -2551,20 +2569,20 @@ export default function App() {
                     </div>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
                       {timeHorizon === "Weekly"
-                        ? "Sum of bills scheduled in next 7 days"
+                        ? t("Sum of bills scheduled in next 7 days")
                         : timeHorizon === "Monthly"
-                        ? "Sum of bills scheduled in next 30 days"
+                        ? t("Sum of bills scheduled in next 30 days")
                         : timeHorizon === "6-Month"
-                        ? "Commitments forecasted for next 6 months"
-                        : "Annual recurring commitments scheduled"}
+                        ? t("Commitments forecasted for next 6 months")
+                        : t("Annual recurring commitments scheduled")}
                     </p>
                   </div>
                   <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-emerald-800/40 flex items-center justify-between text-[11px] text-zinc-400 dark:text-zinc-500">
                     <span>
-                      Next: {dashboardData?.upcoming_bills?.[0]?.name || "HDFC EMI"} ({dashboardData?.upcoming_bills?.[0]?.date || "12th Oct"})
+                      {t("Next:")} {dashboardData?.upcoming_bills?.[0]?.name || "HDFC EMI"} ({dashboardData?.upcoming_bills?.[0]?.date || "12th Oct"})
                     </span>
                     <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                      ₹{(dashboardData?.upcoming_bills?.[0]?.amount || 12000).toLocaleString()} Ready
+                      ₹{(dashboardData?.upcoming_bills?.[0]?.amount || 12000).toLocaleString()} {t("Ready")}
                     </span>
                   </div>
                 </div>
@@ -2589,12 +2607,12 @@ export default function App() {
                       </span>
                     </div>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                      Zero shortfall • Strict floor compliance
+                      {t("Zero shortfall • Strict floor compliance")}
                     </p>
                   </div>
                   <div className="mt-3 pt-2.5 border-t border-gray-100 dark:border-emerald-800/40 flex items-center justify-between text-[11px] text-zinc-400 dark:text-zinc-500">
                     <span>{t("Pacing Health")}</span>
-                    <span className="font-bold text-teal-600 dark:text-teal-400">+5.2% vs baseline</span>
+                    <span className="font-bold text-teal-600 dark:text-teal-400">{t("+5.2% vs baseline")}</span>
                   </div>
                 </div>
               </div>
@@ -2659,15 +2677,15 @@ export default function App() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18191B] dark:text-white">
-                  Transactions
+                  {t("Transactions")}
                 </h1>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Consolidated statement feed with deterministic classification and account provenance.
+                  {t("Consolidated statement feed with deterministic classification and account provenance.")}
                 </p>
               </div>
               <div className="flex items-center gap-2.5 self-start sm:self-auto bg-white dark:bg-[#0a3622] px-3.5 py-1.5 rounded-2xl border border-gray-100 dark:border-emerald-800/40 shadow-sm text-xs font-semibold text-emerald-800 dark:text-emerald-400">
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                Verified Bank Ledger • Zero Gaps
+                {t("Verified Bank Ledger • Zero Gaps")}
               </div>
             </div>
 
@@ -2675,39 +2693,39 @@ export default function App() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               <div className="bg-white dark:bg-[#0a3622] rounded-3xl border border-gray-100 dark:border-emerald-800/40 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.25)] hover:-translate-y-1 transition-all duration-300">
                 <span className="text-[11px] uppercase tracking-wider font-bold text-zinc-400">
-                  Total Monthly Inflow
+                  {t("Total Monthly Inflow")}
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-2">
                   +₹{totalInflow.toLocaleString()}
                 </div>
                 <div className="flex items-center gap-1.5 mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                   <ArrowUpRight className="w-4 h-4 text-emerald-500" />
-                  Salary + Verified Retainers
+                  {t("Salary + Verified Retainers")}
                 </div>
               </div>
 
               <div className="bg-white dark:bg-[#0a3622] rounded-3xl border border-gray-100 dark:border-emerald-800/40 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.25)] hover:-translate-y-1 transition-all duration-300">
                 <span className="text-[11px] uppercase tracking-wider font-bold text-zinc-400">
-                  Total Monthly Outflow
+                  {t("Total Monthly Outflow")}
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white mt-2">
                   ₹{totalOutflow.toLocaleString()}
                 </div>
                 <div className="flex items-center gap-1.5 mt-2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                  ₹49,640 must-pays • ₹17,216 flexible
+                  ₹49,640 {t("must-pays")} • ₹17,216 {t("flexible")}
                 </div>
               </div>
 
               <div className="bg-white dark:bg-[#0a3622] rounded-3xl border border-gray-100 dark:border-emerald-800/40 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.25)] hover:-translate-y-1 transition-all duration-300">
                 <span className="text-[11px] uppercase tracking-wider font-bold text-zinc-400">
-                  Net Surplus Retained
+                  {t("Net Surplus Retained")}
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-2">
                   +₹{netSavings.toLocaleString()}
                 </div>
                 <div className="flex items-center gap-1.5 mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                   <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                  61.3% Savings Rate Retained
+                  61.3% {t("Savings Rate Retained")}
                 </div>
               </div>
             </div>
@@ -2721,7 +2739,7 @@ export default function App() {
                     type="text"
                     value={txSearch}
                     onChange={(e) => setTxSearch(e.target.value)}
-                    placeholder="Search by merchant, category, or account..."
+                    placeholder={t("Search by merchant, category, or account...")}
                     className="w-full pl-10 pr-4 py-2 text-xs rounded-2xl bg-gray-50 dark:bg-zinc-800/80 border border-gray-200 dark:border-zinc-700 text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                   />
                 </div>
@@ -2732,14 +2750,14 @@ export default function App() {
                     onChange={(e) => setTxCategoryFilter(e.target.value)}
                     className="px-3 py-2 text-xs rounded-2xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 focus:outline-none"
                   >
-                    <option value="all">All Categories</option>
-                    <option value="Income">Income</option>
+                    <option value="all">{t("All Categories")}</option>
+                    <option value="Income">{t("Income")}</option>
                     <option value="Housing">Housing</option>
                     <option value="Debt Payment">Debt Payment</option>
-                    <option value="Food & Dining">Food & Dining</option>
+                    <option value="Food & Dining">{t("Food & Dining")}</option>
                     <option value="Utilities">Utilities</option>
-                    <option value="Personal Shopping">Personal Shopping</option>
-                    <option value="Outings & Entertainment">Outings & Entertainment</option>
+                    <option value="Personal Shopping">{t("Personal Shopping")}</option>
+                    <option value="Outings & Entertainment">{t("Outings & Entertainment")}</option>
                   </select>
 
                   <select
@@ -2747,10 +2765,10 @@ export default function App() {
                     onChange={(e) => setTxAccountFilter(e.target.value)}
                     className="px-3 py-2 text-xs rounded-2xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 focus:outline-none"
                   >
-                    <option value="all">All Accounts</option>
-                    <option value="HDFC Salary A/c">HDFC Salary A/c</option>
-                    <option value="ICICI Savings">ICICI Savings</option>
-                    <option value="HDFC Credit Card">HDFC Credit Card</option>
+                    <option value="all">{t("All Accounts")}</option>
+                    <option value="HDFC Salary A/c">{t("HDFC Salary A/c")}</option>
+                    <option value="ICICI Savings">{t("ICICI Savings")}</option>
+                    <option value="HDFC Credit Card">{t("HDFC Credit Card")}</option>
                   </select>
                 </div>
               </div>
@@ -2760,19 +2778,19 @@ export default function App() {
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-gray-100 dark:border-emerald-800/40 text-zinc-400 uppercase tracking-wider font-bold">
-                      <th className="py-3 px-3">Date</th>
-                      <th className="py-3 px-3">Merchant</th>
-                      <th className="py-3 px-3">Category</th>
-                      <th className="py-3 px-3">Account</th>
-                      <th className="py-3 px-3 text-right">Amount</th>
-                      <th className="py-3 px-3 text-right">Status</th>
+                      <th className="py-3 px-3">{t("Date")}</th>
+                      <th className="py-3 px-3">{t("Merchant")}</th>
+                      <th className="py-3 px-3">{t("Category")}</th>
+                      <th className="py-3 px-3">{t("Account")}</th>
+                      <th className="py-3 px-3 text-right">{t("Amount")}</th>
+                      <th className="py-3 px-3 text-right">{t("Status")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100/70 dark:divide-white/5">
                     {filteredTx.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="py-8 text-center text-zinc-400">
-                          No transactions match your search and filter criteria.
+                          {t("No transactions match your search and filter criteria.")}
                         </td>
                       </tr>
                     ) : (
@@ -2793,11 +2811,11 @@ export default function App() {
                                 tx.category
                               )}`}
                             >
-                              {tx.category}
+                              {t(tx.category)}
                             </span>
                           </td>
                           <td className="py-4 px-3 font-medium text-zinc-600 dark:text-zinc-300 whitespace-nowrap">
-                            {tx.account}
+                            {t(tx.account)}
                           </td>
                           <td className="py-4 px-3 text-right font-extrabold whitespace-nowrap">
                             <span
@@ -2812,7 +2830,7 @@ export default function App() {
                           </td>
                           <td className="py-4 px-3 text-right whitespace-nowrap">
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
-                              {tx.status}
+                              {t(tx.status)}
                             </span>
                           </td>
                         </tr>
@@ -2832,15 +2850,15 @@ export default function App() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18191B] dark:text-white">
-                  Smart Action Plan: Shield Your Goals
+                  {t("Smart Action Plan: Shield Your Goals")}
                 </h1>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Visual Linear Optimizer: set your milestone target and slide category flexibility to trim safely.
+                  {t("Visual Linear Optimizer: set your milestone target and slide category flexibility to trim safely.")}
                 </p>
               </div>
               <div className="flex items-center gap-2.5 self-start sm:self-auto bg-white dark:bg-[#0a3622] px-3.5 py-1.5 rounded-2xl border border-gray-100 dark:border-emerald-800/40 shadow-sm text-xs font-semibold text-emerald-800 dark:text-emerald-400">
                 <Sparkles className="w-4 h-4 text-emerald-500" />
-                LP Solver: Minimum Lifestyle Friction
+                {t("LP Solver: Minimum Lifestyle Friction")}
               </div>
             </div>
 
@@ -2848,10 +2866,10 @@ export default function App() {
               <div className="p-4 rounded-2xl bg-emerald-500 text-white font-semibold text-xs flex items-center justify-between shadow-lg">
                 <span className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4" />
-                  Action Plan Locked! Freed ₹{monthlyFreedCashflow.toLocaleString()}/mo redirected into laptop savings.
+                  {t("Action Plan Locked! Freed")} ₹{monthlyFreedCashflow.toLocaleString()}{t("/mo redirected into laptop savings.")}
                 </span>
                 <span className="text-[11px] underline cursor-pointer" onClick={() => setActionPlanSaved(false)}>
-                  Dismiss
+                  {t("Dismiss")}
                 </span>
               </div>
             )}
@@ -2863,32 +2881,33 @@ export default function App() {
                     <div>
                       <h2 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white flex items-center gap-2">
                         <Target className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                        Target Milestone Goal
+                        {t("Target Milestone Goal")}
                       </h2>
                       <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                        What are you shielding money for right now?
+                        {t("What are you shielding money for right now?")}
                       </p>
                     </div>
                     <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/10 dark:bg-emerald-400/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 dark:border-emerald-400/40">
-                      High Priority
+                      {t("High Priority")}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                     <div>
                       <label className="text-[11px] uppercase tracking-wider font-bold text-zinc-400 block mb-1">
-                        Goal Name
+                        {t("Goal Name")}
                       </label>
                       <input
                         type="text"
-                        defaultValue="Buy a ₹90,000 Laptop"
+                        key={currentLanguage}
+                        defaultValue={t("Buy a ₹90,000 Laptop")}
                         className="w-full px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700 text-xs font-bold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
                     </div>
 
                     <div>
                       <label className="text-[11px] uppercase tracking-wider font-bold text-zinc-400 block mb-1">
-                        Target Amount (₹)
+                        {t("Target Amount (₹)")}
                       </label>
                       <input
                         type="number"
@@ -2903,10 +2922,10 @@ export default function App() {
                   <div className="pt-3 border-t border-gray-100 dark:border-emerald-800/40 space-y-2">
                     <div className="flex items-center justify-between text-xs font-semibold">
                       <span className="text-zinc-600 dark:text-zinc-300">
-                        Shielded Budget Funding Pace
+                        {t("Shielded Budget Funding Pace")}
                       </span>
                       <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
-                        {targetFundedPercentage}% Funded in 3 Months
+                        {targetFundedPercentage}% {t("Funded in 3 Months")}
                       </span>
                     </div>
                     <div className="w-full h-3.5 rounded-full bg-gray-100 dark:bg-zinc-800 overflow-hidden p-0.5">
@@ -2922,10 +2941,10 @@ export default function App() {
                   <div>
                     <h2 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white flex items-center gap-2">
                       <Sliders className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                      Category Flexibility (Tell the math engine what to cut)
+                      {t("Category Flexibility (Tell the math engine what to cut)")}
                     </h2>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                      Adjust the stepped sliders below. Each notch tells the linear optimizer how aggressively it is permitted to trim flexible expenses while leaving essential bills locked.
+                      {t("Adjust the stepped sliders below. Each notch tells the linear optimizer how aggressively it is permitted to trim flexible expenses while leaving essential bills locked.")}
                     </p>
                   </div>
 
@@ -2936,27 +2955,27 @@ export default function App() {
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold text-sm text-zinc-900 dark:text-white">
-                              Food & Dining
+                              {t("Food & Dining")}
                             </span>
                             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-emerald-100 dark:bg-emerald-400/20 text-emerald-800 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-400/40">
-                              {getFlexibilityLabel(foodFlex)}
+                              {getFlexibilityLabel(foodFlex, t)}
                             </span>
                           </div>
                           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            Safe Floor: Essential Groceries
+                            {t("Safe Floor: Essential Groceries")}
                           </p>
                         </div>
 
                         {/* EMPHASIZED RUPEE CUT IN BOLD */}
                         <div className="flex items-baseline gap-1.5 self-start sm:self-auto bg-white dark:bg-[#0a3622] px-3.5 py-1.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30 shadow-sm">
                           <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                            Cut:
+                            {t("Cut:")}
                           </span>
                           <span className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
                             ₹{(foodFlex * 95).toLocaleString()}
                           </span>
                           <span className="text-xs font-bold text-zinc-400 dark:text-zinc-500">
-                            /mo
+                            {t("/mo")}
                           </span>
                         </div>
                       </div>
@@ -3010,7 +3029,7 @@ export default function App() {
                                       : "text-zinc-400 dark:text-zinc-500 group-hover:text-zinc-600 dark:group-hover:text-zinc-400"
                                   }`}
                                 >
-                                  {FLEXIBILITY_SHORT_LABELS[step]}
+                                  {t(FLEXIBILITY_SHORT_LABELS[step])}
                                 </span>
                               </button>
                             );
@@ -3025,27 +3044,27 @@ export default function App() {
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold text-sm text-zinc-900 dark:text-white">
-                              Personal Shopping
+                              {t("Personal Shopping")}
                             </span>
                             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-emerald-100 dark:bg-emerald-400/20 text-emerald-800 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-400/40">
-                              {getFlexibilityLabel(shoppingFlex)}
+                              {getFlexibilityLabel(shoppingFlex, t)}
                             </span>
                           </div>
                           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            Safe Floor: Basic Essentials
+                            {t("Safe Floor: Basic Essentials")}
                           </p>
                         </div>
 
                         {/* EMPHASIZED RUPEE CUT IN BOLD */}
                         <div className="flex items-baseline gap-1.5 self-start sm:self-auto bg-white dark:bg-[#0a3622] px-3.5 py-1.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30 shadow-sm">
                           <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                            Cut:
+                            {t("Cut:")}
                           </span>
                           <span className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
                             ₹{(shoppingFlex * 80).toLocaleString()}
                           </span>
                           <span className="text-xs font-bold text-zinc-400 dark:text-zinc-500">
-                            /mo
+                            {t("/mo")}
                           </span>
                         </div>
                       </div>
@@ -3099,7 +3118,7 @@ export default function App() {
                                       : "text-zinc-400 dark:text-zinc-500 group-hover:text-zinc-600 dark:group-hover:text-zinc-400"
                                   }`}
                                 >
-                                  {FLEXIBILITY_SHORT_LABELS[step]}
+                                  {t(FLEXIBILITY_SHORT_LABELS[step])}
                                 </span>
                               </button>
                             );
@@ -3114,27 +3133,27 @@ export default function App() {
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold text-sm text-zinc-900 dark:text-white">
-                              Outings & Entertainment
+                              {t("Outings & Entertainment")}
                             </span>
                             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-emerald-100 dark:bg-emerald-400/20 text-emerald-800 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-400/40">
-                              {getFlexibilityLabel(travelFlex)}
+                              {getFlexibilityLabel(travelFlex, t)}
                             </span>
                           </div>
                           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            Safe Floor: Daily Commute
+                            {t("Safe Floor: Daily Commute")}
                           </p>
                         </div>
 
                         {/* EMPHASIZED RUPEE CUT IN BOLD */}
                         <div className="flex items-baseline gap-1.5 self-start sm:self-auto bg-white dark:bg-[#0a3622] px-3.5 py-1.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30 shadow-sm">
                           <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
-                            Cut:
+                            {t("Cut:")}
                           </span>
                           <span className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
                             ₹{(travelFlex * 50).toLocaleString()}
                           </span>
                           <span className="text-xs font-bold text-zinc-400 dark:text-zinc-500">
-                            /mo
+                            {t("/mo")}
                           </span>
                         </div>
                       </div>
@@ -3188,7 +3207,7 @@ export default function App() {
                                       : "text-zinc-400 dark:text-zinc-500 group-hover:text-zinc-600 dark:group-hover:text-zinc-400"
                                   }`}
                                 >
-                                  {FLEXIBILITY_SHORT_LABELS[step]}
+                                  {t(FLEXIBILITY_SHORT_LABELS[step])}
                                 </span>
                               </button>
                             );
@@ -3203,46 +3222,46 @@ export default function App() {
               <div className="bg-white dark:bg-[#0a3622] rounded-3xl border border-gray-100 dark:border-emerald-800/40 p-6 sm:p-7 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.25)] flex flex-col justify-between">
                 <div>
                   <h2 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white mb-1">
-                    Optimizer Result
+                    {t("Optimizer Result")}
                   </h2>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-5">
-                    Live solution generated without touching rent or EMIs.
+                    {t("Live solution generated without touching rent or EMIs.")}
                   </p>
 
                   <div className="space-y-4">
                     <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-800/40">
                       <span className="text-[10px] uppercase font-bold tracking-wider text-emerald-800 dark:text-emerald-400">
-                        Total Freed Monthly Cashflow
+                        {t("Total Freed Monthly Cashflow")}
                       </span>
                       <div className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1">
-                        +₹{monthlyFreedCashflow.toLocaleString()} / mo
+                        +₹{monthlyFreedCashflow.toLocaleString()} {t("/mo")}
                       </div>
                       <p className="text-xs text-emerald-900/80 dark:text-emerald-300 mt-1">
-                        Re-allocated straight into your laptop goal fund.
+                        {t("Re-allocated straight into your laptop goal fund.")}
                       </p>
                     </div>
 
                     <div className="p-4 rounded-2xl bg-gray-50 dark:bg-zinc-800/40 border border-gray-100 dark:border-emerald-800/40">
                       <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400">
-                        Estimated Purchase Timeline
+                        {t("Estimated Purchase Timeline")}
                       </span>
                       <div className="text-2xl font-extrabold text-zinc-900 dark:text-white mt-1">
-                        {(targetAmount / Math.max(1, monthlyFreedCashflow + 14000)).toFixed(1)} Months
+                        {(targetAmount / Math.max(1, monthlyFreedCashflow + 14000)).toFixed(1)} {t("Months")}
                       </div>
                       <p className="text-xs text-zinc-500 mt-0.5">
-                        2.5 months faster than default unmanaged savings pace.
+                        {t("2.5 months faster than default unmanaged savings pace.")}
                       </p>
                     </div>
 
                     <div className="p-4 rounded-2xl bg-gray-50 dark:bg-zinc-800/40 border border-gray-100 dark:border-emerald-800/40">
                       <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400">
-                        Protected Floor
+                        {t("Protected Floor")}
                       </span>
                       <div className="text-lg font-extrabold text-zinc-900 dark:text-white mt-0.5">
-                        ₹25,000 Intact (100%)
+                        ₹25,000 {t("Intact (100%)")}
                       </div>
                       <p className="text-xs text-zinc-500">
-                        Zero risk of breaching emergency reserve.
+                        {t("Zero risk of breaching emergency reserve.")}
                       </p>
                     </div>
                   </div>
@@ -3283,7 +3302,7 @@ export default function App() {
                     className="w-full py-3 rounded-2xl bg-[#0a3622] hover:bg-emerald-900 dark:bg-emerald-400 dark:hover:bg-emerald-300 dark:text-emerald-950 font-bold text-white font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
-                    Lock This Action Plan
+                    {t("Lock This Action Plan")}
                   </button>
                 </div>
               </div>
@@ -3301,15 +3320,15 @@ export default function App() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18191B] dark:text-white">
-                  Model Accuracy & Benchmark Telemetry
+                  {t("Model Accuracy & Benchmark Telemetry")}
                 </h1>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Empirical Mean Absolute Error (MAE) and Quantile Coverage proving SpendShield's predictive edge over baselines.
+                  {t("Empirical Mean Absolute Error (MAE) and Quantile Coverage proving SpendShield's predictive edge over baselines.")}
                 </p>
               </div>
               <div className="flex items-center gap-2.5 self-start sm:self-auto bg-white dark:bg-[#0a3622] px-3.5 py-1.5 rounded-2xl border border-gray-100 dark:border-emerald-800/40 shadow-sm text-xs font-semibold text-emerald-800 dark:text-emerald-400">
                 <Cpu className="w-4 h-4 text-emerald-500" />
-                Deterministic Python SimEngine • Sub-18ms Latency
+                {t("Deterministic Python SimEngine • Sub-18ms Latency")}
               </div>
             </div>
 
@@ -3317,65 +3336,65 @@ export default function App() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               <div className="bg-white dark:bg-[#0a3622] rounded-3xl border border-gray-100 dark:border-emerald-800/40 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.25)] hover:-translate-y-1 transition-all duration-300">
                 <span className="text-[11px] uppercase tracking-wider font-bold text-zinc-400">
-                  Mean Absolute Error (MAE)
+                  {t("Mean Absolute Error (MAE)")}
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-2">
                   ₹1,420
                 </div>
                 <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 mt-2 flex items-center gap-1">
                   <ArrowDownRight className="w-4 h-4 text-emerald-500" />
-                  -70.7% vs Naive (₹4,850)
+                  {t("-70.7% vs Naive (₹4,850)")}
                 </div>
                 <p className="text-[11px] text-zinc-400 mt-1">
-                  At 30-day projection horizon
+                  {t("At 30-day projection horizon")}
                 </p>
               </div>
 
               <div className="bg-white dark:bg-[#0a3622] rounded-3xl border border-gray-100 dark:border-emerald-800/40 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.25)] hover:-translate-y-1 transition-all duration-300">
                 <span className="text-[11px] uppercase tracking-wider font-bold text-zinc-400">
-                  Empirical Coverage (P10–P90)
+                  {t("Empirical Coverage (P10–P90)")}
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-2">
                   94.2%
                 </div>
                 <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 mt-2 flex items-center gap-1">
                   <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                  +26.2% vs Naive (68.0%)
+                  {t("+26.2% vs Naive (68.0%)")}
                 </div>
                 <p className="text-[11px] text-zinc-400 mt-1">
-                  Target confidence band: 80%–95%
+                  {t("Target confidence band: 80%–95%")}
                 </p>
               </div>
 
               <div className="bg-white dark:bg-[#0a3622] rounded-3xl border border-gray-100 dark:border-emerald-800/40 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.25)] hover:-translate-y-1 transition-all duration-300">
                 <span className="text-[11px] uppercase tracking-wider font-bold text-zinc-400">
-                  CRPS Probabilistic Score
+                  {t("CRPS Probabilistic Score")}
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-2">
                   0.142
                 </div>
                 <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 mt-2 flex items-center gap-1">
                   <Sparkles className="w-4 h-4 text-emerald-500" />
-                  62.6% better distribution fit
+                  {t("62.6% better distribution fit")}
                 </div>
                 <p className="text-[11px] text-zinc-400 mt-1">
-                  Lower score indicates tighter bands
+                  {t("Lower score indicates tighter bands")}
                 </p>
               </div>
 
               <div className="bg-white dark:bg-[#0a3622] rounded-3xl border border-gray-100 dark:border-emerald-800/40 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.25)] hover:-translate-y-1 transition-all duration-300">
                 <span className="text-[11px] uppercase tracking-wider font-bold text-zinc-400">
-                  Stress Bound Reliability
+                  {t("Stress Bound Reliability")}
                 </span>
                 <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-2">
                   99.1%
                 </div>
                 <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 mt-2 flex items-center gap-1">
                   <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                  Zero unmanaged overdrafts
+                  {t("Zero unmanaged overdrafts")}
                 </div>
                 <p className="text-[11px] text-zinc-400 mt-1">
-                  Across 1,000 Monte Carlo shock paths
+                  {t("Across 1,000 Monte Carlo shock paths")}
                 </p>
               </div>
             </div>
@@ -3388,14 +3407,14 @@ export default function App() {
                   <div>
                     <h2 className="text-base font-bold tracking-tight text-zinc-900 dark:text-white flex items-center gap-2">
                       <TrendingUp className="w-4 h-4 text-emerald-500" />
-                      Mean Absolute Error vs Forecast Horizon
+                      {t("Mean Absolute Error vs Forecast Horizon")}
                     </h2>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                      Lower MAE indicates superior prediction precision (₹ value).
+                      {t("Lower MAE indicates superior prediction precision (₹ value).")}
                     </p>
                   </div>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-400/20 text-emerald-800 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-400/40 self-start sm:self-auto">
-                    Twin Model Outperforms
+                    {t("Twin Model Outperforms")}
                   </span>
                 </div>
 
@@ -3418,7 +3437,7 @@ export default function App() {
                       <Line
                         type="monotone"
                         dataKey="twinModel"
-                        name="Twin Model (SpendShield)"
+                        name={t("Twin Model (SpendShield)")}
                         stroke={isDarkMode ? "#34D399" : "#059669"}
                         strokeWidth={3}
                         dot={{ r: 4, fill: isDarkMode ? "#34D399" : "#059669" }}
@@ -3426,7 +3445,7 @@ export default function App() {
                       <Line
                         type="monotone"
                         dataKey="arima"
-                        name="ARIMA Baseline"
+                        name={t("ARIMA Baseline")}
                         stroke="#f59e0b"
                         strokeWidth={2}
                         strokeDasharray="4 4"
@@ -3434,7 +3453,7 @@ export default function App() {
                       <Line
                         type="monotone"
                         dataKey="naive"
-                        name="Naive Rolling Mean"
+                        name={t("Naive Rolling Mean")}
                         stroke="#71717a"
                         strokeWidth={2}
                         strokeDasharray="2 2"
@@ -3450,14 +3469,14 @@ export default function App() {
                   <div>
                     <h2 className="text-base font-bold tracking-tight text-zinc-900 dark:text-white flex items-center gap-2">
                       <BarChart2 className="w-4 h-4 text-emerald-500" />
-                      Empirical Quantile Calibration Coverage
+                      {t("Empirical Quantile Calibration Coverage")}
                     </h2>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                      Comparing predicted probability bounds against ground-truth outcomes.
+                      {t("Comparing predicted probability bounds against ground-truth outcomes.")}
                     </p>
                   </div>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-400/20 text-emerald-800 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-400/40 self-start sm:self-auto">
-                    Well-Calibrated Fan
+                    {t("Well-Calibrated Fan")}
                   </span>
                 </div>
 
@@ -3477,9 +3496,9 @@ export default function App() {
                         formatter={(val) => [`${val}%`, ""]}
                       />
                       <Legend wrapperStyle={{ fontSize: "11px", paddingTop: "10px" }} />
-                      <Bar dataKey="twinModel" name="SpendShield Twin Model" fill={isDarkMode ? "#34D399" : "#059669"} radius={[6, 6, 0, 0]} />
-                      <Bar dataKey="target" name="Theoretical Target" fill="#3b82f6" radius={[6, 6, 0, 0]} />
-                      <Bar dataKey="naive" name="Naive Baseline" fill="#71717a" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="twinModel" name={t("SpendShield Twin Model")} fill={isDarkMode ? "#34D399" : "#059669"} radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="target" name={t("Theoretical Target")} fill="#3b82f6" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="naive" name={t("Naive Baseline")} fill="#71717a" radius={[6, 6, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -3490,31 +3509,31 @@ export default function App() {
             <div className="bg-white dark:bg-[#0a3622] rounded-3xl border border-gray-100 dark:border-emerald-800/40 p-6 sm:p-7 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.25)]">
               <h2 className="text-base font-bold tracking-tight text-zinc-900 dark:text-white mb-4 flex items-center gap-2">
                 <Award className="w-5 h-5 text-emerald-500" />
-                Backend Verification Standards & Audited Pipeline
+                {t("Backend Verification Standards & Audited Pipeline")}
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                 <div className="p-4 rounded-2xl bg-gray-50 dark:bg-zinc-800/40 border border-gray-100 dark:border-emerald-800/40">
                   <div className="font-bold text-zinc-900 dark:text-white mb-1">
-                    Deterministic SimEngine
+                    {t("Deterministic SimEngine")}
                   </div>
                   <p className="text-zinc-500 dark:text-zinc-400">
-                    No generative LLM math hallucinations. All cash forecasts run via pure Python linear programming and Bayesian priors.
+                    {t("No generative LLM math hallucinations. All cash forecasts run via pure Python linear programming and Bayesian priors.")}
                   </p>
                 </div>
                 <div className="p-4 rounded-2xl bg-gray-50 dark:bg-zinc-800/40 border border-gray-100 dark:border-emerald-800/40">
                   <div className="font-bold text-zinc-900 dark:text-white mb-1">
-                    Historical Cross-Validation
+                    {t("Historical Cross-Validation")}
                   </div>
                   <p className="text-zinc-500 dark:text-zinc-400">
-                    Validated across 4,200 simulated consumer account trajectories with varied salary cycles, EMIs, and variable living expenses.
+                    {t("Validated across 4,200 simulated consumer account trajectories with varied salary cycles, EMIs, and variable living expenses.")}
                   </p>
                 </div>
                 <div className="p-4 rounded-2xl bg-gray-50 dark:bg-zinc-800/40 border border-gray-100 dark:border-emerald-800/40">
                   <div className="font-bold text-zinc-900 dark:text-white mb-1">
-                    Instant Fallback Resilience
+                    {t("Instant Fallback Resilience")}
                   </div>
                   <p className="text-zinc-500 dark:text-zinc-400">
-                    If network or cloud telemetry disconnects, client-side fallback engines immediately guarantee zero downtime and uninterrupted user experience.
+                    {t("If network or cloud telemetry disconnects, client-side fallback engines immediately guarantee zero downtime and uninterrupted user experience.")}
                   </p>
                 </div>
               </div>
@@ -3552,7 +3571,7 @@ export default function App() {
               <div className="p-4 rounded-2xl bg-emerald-500 text-white font-semibold text-xs flex items-center justify-between shadow-lg">
                 <span>{subToast}</span>
                 <span className="text-[11px] underline cursor-pointer" onClick={() => setSubToast(null)}>
-                  Dismiss
+                  {t("Dismiss")}
                 </span>
               </div>
             )}
@@ -3837,15 +3856,15 @@ export default function App() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18191B] dark:text-white">
-                  Verified AI Co-Pilot
+                  {t("Verified AI Co-Pilot")}
                 </h1>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Audited LLM agent grounded by deterministic Python calculation tools.
+                  {t("Audited LLM agent grounded by deterministic Python calculation tools.")}
                 </p>
               </div>
               <div className="flex items-center gap-2 self-start sm:self-auto bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-1.5 rounded-2xl text-xs font-bold text-emerald-800 dark:text-emerald-400">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                Data-Safe • Verified Bank Telemetry Only
+                {t("Data-Safe • Verified Bank Telemetry Only")}
               </div>
             </div>
 
@@ -3877,7 +3896,7 @@ export default function App() {
                           {msg.verified && (
                             <div className="text-xs font-mono text-emerald-700 bg-emerald-50 py-1 px-2 rounded-md inline-flex items-center gap-1 mt-2 border border-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/50 dark:border-emerald-800/40">
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                              <span>Verified against HDFC Bank Statement (#4921)</span>
+                              <span>{t("Verified against HDFC Bank Statement (#4921)")}</span>
                             </div>
                           )}
                         </div>
@@ -3905,30 +3924,30 @@ export default function App() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-semibold text-slate-400 dark:text-zinc-500 mr-0.5 flex items-center gap-1">
                     <Sparkles className="w-3 h-3 text-emerald-500" />
-                    Suggested:
+                    {t("Suggested:")}
                   </span>
                   <button
                     type="button"
-                    onClick={() => handleSendMessage("Can I afford a ₹80k laptop?")}
+                    onClick={() => handleSendMessage(t("Can I afford a ₹80k laptop?"))}
                     className="px-3 py-1.5 rounded-full bg-slate-50 dark:bg-[#061d12] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-emerald-800/40 text-xs font-medium text-slate-700 dark:text-zinc-200 transition-all flex items-center gap-1.5 shadow-2xs hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300"
                   >
-                    Can I afford a ₹80k laptop?
+                    {t("Can I afford a ₹80k laptop?")}
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleSendMessage("Why is my savings dropping?")}
+                    onClick={() => handleSendMessage(t("Why is my savings dropping?"))}
                     className="px-3 py-1.5 rounded-full bg-slate-50 dark:bg-[#061d12] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-emerald-800/40 text-xs font-medium text-slate-700 dark:text-zinc-200 transition-all flex items-center gap-1.5 shadow-2xs hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300"
                   >
-                    Why is my savings dropping?
+                    {t("Why is my savings dropping?")}
                   </button>
                   <button
                     type="button"
                     onClick={() =>
-                      handleSendMessage("What is my safe-to-spend headroom today?")
+                      handleSendMessage(t("What is my safe-to-spend headroom today?"))
                     }
                     className="px-3 py-1.5 rounded-full bg-slate-50 dark:bg-[#061d12] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-emerald-800/40 text-xs font-medium text-slate-700 dark:text-zinc-200 transition-all flex items-center gap-1.5 shadow-2xs hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300"
                   >
-                    Safe-to-spend headroom today?
+                    {t("Safe-to-spend headroom today?")}
                   </button>
                 </div>
 
@@ -3938,7 +3957,7 @@ export default function App() {
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
-                    placeholder="Ask a question about your verified cashflows or bills..."
+                    placeholder={t("Ask a question about your verified cashflows or bills...")}
                     className="flex-1 bg-transparent text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none pr-3"
                   />
                   <button
@@ -3963,15 +3982,15 @@ export default function App() {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#18191B] dark:text-white">
-                  Smart Categoriser Training
+                  {t("Smart Categoriser Training")}
                 </h1>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-                  Simulate live debit transactions and train the active-learning NLP engine on low-confidence predictions.
+                  {t("Simulate live debit transactions and train the active-learning NLP engine on low-confidence predictions.")}
                 </p>
               </div>
               <div className="flex items-center gap-2.5 self-start sm:self-auto bg-white dark:bg-[#0a3622] px-3.5 py-1.5 rounded-2xl border border-gray-100 dark:border-emerald-800/40 shadow-sm text-xs font-semibold text-emerald-800 dark:text-emerald-400">
                 <Sparkles className="w-4 h-4 text-emerald-500" />
-                Character n-gram TF-IDF + Logistic Calibration
+                {t("Character n-gram TF-IDF + Logistic Calibration")}
               </div>
             </div>
 
@@ -3982,7 +4001,7 @@ export default function App() {
                   {feedNotification}
                 </span>
                 <span className="text-[11px] underline cursor-pointer" onClick={() => setFeedNotification(null)}>
-                  Dismiss
+                  {t("Dismiss")}
                 </span>
               </div>
             )}
@@ -3990,22 +4009,22 @@ export default function App() {
             <div className="bg-white dark:bg-[#0a3622] rounded-3xl border border-gray-100 dark:border-emerald-800/40 p-6 sm:p-7 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.25)] space-y-4">
               <h2 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white flex items-center gap-2">
                 <PlusCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                Simulate Live Transaction
+                {t("Simulate Live Transaction")}
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Type any merchant string to see how SpendShield classifies and scores prediction confidence in real time.
+                {t("Type any merchant string to see how SpendShield classifies and scores prediction confidence in real time.")}
               </p>
 
               <form onSubmit={handleSimulateTransaction} className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-1">
                 <div className="sm:col-span-2">
                   <label className="text-[11px] uppercase tracking-wider font-bold text-zinc-400 block mb-1">
-                    Merchant Narration
+                    {t("Merchant Narration")}
                   </label>
                   <input
                     type="text"
                     value={simulatedNarration}
                     onChange={(e) => setSimulatedNarration(e.target.value)}
-                    placeholder="e.g. Starbucks Bandra, Netflix.com, Uber Trip"
+                    placeholder={t("e.g. Starbucks Bandra, Netflix.com, Uber Trip")}
                     className="w-full px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700 text-xs font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
@@ -4028,7 +4047,7 @@ export default function App() {
                     type="submit"
                     className="w-full py-2.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors shadow-sm flex items-center justify-center gap-2"
                   >
-                    Simulate Swipe
+                    {t("Simulate Swipe")}
                     <CornerDownLeft className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -4039,14 +4058,14 @@ export default function App() {
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white">
-                    Review Queue (Low Confidence Predictions)
+                    {t("Review Queue (Low Confidence Predictions)")}
                   </h2>
                   <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    Predictions scoring under 70% confidence require manual human verification to calibrate persona models.
+                    {t("Predictions scoring under 70% confidence require manual human verification to calibrate persona models.")}
                   </p>
                 </div>
                 <span className="text-xs font-bold px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400">
-                  {reviewQueue.length} Pending Approval
+                  {reviewQueue.length} {t("Pending Approval")}
                 </span>
               </div>
 
@@ -4054,10 +4073,10 @@ export default function App() {
                 <div className="p-8 text-center rounded-2xl bg-gray-50 dark:bg-zinc-800/30 border border-dashed border-gray-200 dark:border-zinc-700">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
                   <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                    All Predictions Calibrated!
+                    {t("All Predictions Calibrated!")}
                   </p>
                   <p className="text-xs text-zinc-500 mt-0.5">
-                    No transactions currently fall below the confidence threshold.
+                    {t("No transactions currently fall below the confidence threshold.")}
                   </p>
                 </div>
               ) : (
@@ -4065,12 +4084,12 @@ export default function App() {
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-gray-100 dark:border-emerald-800/40 text-zinc-400 uppercase tracking-wider font-bold">
-                        <th className="py-3 px-3">Transaction Narration</th>
+                        <th className="py-3 px-3">{t("Transaction Narration")}</th>
                         <th className="py-3 px-3">Date</th>
                         <th className="py-3 px-3">Amount</th>
-                        <th className="py-3 px-3">AI Prediction</th>
-                        <th className="py-3 px-3">Confidence Score</th>
-                        <th className="py-3 px-3 text-right">Approve / Correct</th>
+                        <th className="py-3 px-3">{t("AI Prediction")}</th>
+                        <th className="py-3 px-3">{t("Confidence Score")}</th>
+                        <th className="py-3 px-3 text-right">{t("Approve / Correct")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100/70 dark:divide-white/5">
@@ -4085,7 +4104,7 @@ export default function App() {
                           </td>
                           <td className="py-4 px-3">
                             <span className="px-2.5 py-1 rounded-full font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[11px]">
-                              {item.predictedCategory}
+                              {t(item.predictedCategory)}
                             </span>
                           </td>
                           <td className="py-4 px-3">
@@ -4108,18 +4127,18 @@ export default function App() {
                                 defaultValue=""
                                 className="px-2.5 py-1 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 focus:outline-none"
                               >
-                                <option value="" disabled>Change to...</option>
-                                <option value="Food & Dining">Food & Dining</option>
-                                <option value="Shopping">Shopping</option>
-                                <option value="Debt Payment">Debt Payment</option>
-                                <option value="Groceries">Groceries</option>
-                                <option value="Utilities">Utilities</option>
+                                <option value="" disabled>{t("Change to...")}</option>
+                                <option value="Food & Dining">{t("Food & Dining")}</option>
+                                <option value="Shopping">{t("Shopping")}</option>
+                                <option value="Debt Payment">{t("Debt Payment")}</option>
+                                <option value="Groceries">{t("Groceries")}</option>
+                                <option value="Utilities">{t("Utilities")}</option>
                               </select>
                               <button
                                 onClick={() => handleApproveCategory(item.id)}
                                 className="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] transition-colors"
                               >
-                                Approve
+                                {t("Approve")}
                               </button>
                             </div>
                           </td>
@@ -4193,6 +4212,10 @@ export default function App() {
                         else if (tab === "Subscriptions") navigate("/subscriptions");
                         else if (tab === "Scenarios") navigate("/scenarios");
                         else if (tab === "Data Sync") navigate("/data-sync");
+                        else if (tab === "Transactions") navigate("/transactions");
+                        else if (tab === "Action Plan") navigate("/action-plan");
+                        else if (tab === "Co-Pilot") navigate("/copilot");
+                        else if (tab === "Review") navigate("/review");
                       }}
                       className={`px-3.5 sm:px-4 py-2 text-xs font-bold rounded-full shrink-0 transition-all duration-200 ease-out ${
                         isActive
@@ -4235,10 +4258,10 @@ export default function App() {
                     <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-emerald-800/40">
                       <div className="flex items-center gap-2">
                         <span className="font-extrabold text-xs text-zinc-900 dark:text-white">
-                          Recent Notifications
+                          {t("Recent Notifications")}
                         </span>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-600">
-                          2 Unread
+                          {t("2 Unread")}
                         </span>
                       </div>
                       <button
@@ -4288,7 +4311,7 @@ export default function App() {
                     </div>
 
                     <div className="pt-2 border-t border-gray-100 dark:border-emerald-800/40 flex justify-between items-center text-[11px]">
-                      <span className="text-zinc-400">Live Telemetry Active</span>
+                      <span className="text-zinc-400">{t("Live Telemetry Active")}</span>
                       <button
                         onClick={() => {
                           setActiveTab("Subscriptions");
@@ -4296,7 +4319,7 @@ export default function App() {
                         }}
                         className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline"
                       >
-                        View Bills & Subscriptions →
+                        {t("View Bills & Subscriptions →")}
                       </button>
                     </div>
                   </div>
@@ -4383,11 +4406,12 @@ export default function App() {
             {/* Center: Developers Column (The Developer Feature) */}
             <div className="flex flex-col items-center md:items-start gap-1">
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400/90">
-                Developers
+                {t("Developers")}
               </span>
               <button
                 onClick={() => {
                   setActiveTab("Benchmark");
+                  navigate("/benchmark");
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 className={`inline-flex items-center gap-2 text-xs font-semibold transition-all px-2.5 py-1 rounded-xl group ${
@@ -4409,7 +4433,7 @@ export default function App() {
                       : "underline decoration-emerald-500/60 underline-offset-4 group-hover:decoration-white"
                   }
                 >
-                  Model Benchmark
+                  {t("Model Benchmark")}
                 </span>
                 <span
                   className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full transition-colors ${
@@ -4418,7 +4442,7 @@ export default function App() {
                       : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 group-hover:bg-emerald-500 group-hover:text-emerald-950"
                   }`}
                 >
-                  ML Audit
+                  {t("ML Audit")}
                 </span>
               </button>
             </div>

@@ -16,9 +16,11 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import VaultUpload from "./components/VaultUpload";
+import { useSettings } from "./context/SettingsContext";
 
 export default function Onboarding() {
   const navigate = useNavigate();
+  const { t } = useSettings();
   const fileInputRef = useRef(null);
 
   // ---------------------------------------------------------------------------
@@ -106,7 +108,7 @@ export default function Onboarding() {
     if (ext.endsWith(".csv") || ext.endsWith(".json")) {
       setFile(selectedFile);
     } else {
-      setUploadError("Invalid format. Please upload a .CSV or .JSON statement.");
+      setUploadError(t("Invalid format. Please upload a .CSV or .JSON statement."));
     }
   };
 
@@ -142,7 +144,7 @@ export default function Onboarding() {
       }, 1500);
     } catch (err) {
       setIsProcessing(false);
-      setUploadError("Failed to process statement. Please try again.");
+      setUploadError(t("Failed to process statement. Please try again."));
     }
   };
 

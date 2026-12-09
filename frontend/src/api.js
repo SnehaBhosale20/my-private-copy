@@ -16,7 +16,7 @@ const _PROD_ORIGIN = "https://spendshield-tj9v.onrender.com";
 const _DEV_ORIGIN  = "http://127.0.0.1:8000";
 
 const ORIGIN  = _DEV ? _DEV_ORIGIN : _PROD_ORIGIN;
-const R1_BASE = `${ORIGIN}/api`;   // R1: /api/summary, /api/forecast, …
+export const R1_BASE = `${ORIGIN}/api`;   // R1: /api/summary, /api/forecast, …
 const R2_BASE = ORIGIN;            // R2: /simulate, /twin/benchmark, …
 
 export function getCurrentLanguage() {
@@ -68,9 +68,12 @@ async function postJSON(base, path, body, sessionId) {
 export async function uploadStatement(file, sessionId) {
   const form = new FormData();
   form.append("file", file);
-  const res = await fetch(`${R1_BASE}/upload`, {
+  const res = await fetch(appendLangParam(`${R1_BASE}/upload`), {
     method: "POST",
-    headers: { "X-Session-ID": sessionId },
+    headers: {
+      "X-Session-ID": sessionId,
+      "Accept-Language": getCurrentLanguage(),
+    },
     body: form,
   });
   if (!res.ok) throw new Error(`Upload failed: ${res.status} ${res.statusText}`);
@@ -90,9 +93,13 @@ export const revokeAAMockConsent = (consentId, sessionId) =>
 
 export async function addLiveTransaction(transaction, sessionId) {
   const sid = sessionId || (typeof window !== "undefined" ? window.localStorage.getItem("spendshield-session-id") : "") || "demo";
-  const res = await fetch(`${R1_BASE}/transactions?session_id=${encodeURIComponent(sid)}`, {
+  const res = await fetch(appendLangParam(`${R1_BASE}/transactions?session_id=${encodeURIComponent(sid)}`), {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Session-ID": sid },
+    headers: {
+      "Content-Type": "application/json",
+      "X-Session-ID": sid,
+      "Accept-Language": getCurrentLanguage(),
+    },
     body: JSON.stringify(transaction),
   });
   if (!res.ok) throw new Error(`Live add failed: ${res.status} ${res.statusText}`);
@@ -100,14 +107,17 @@ export async function addLiveTransaction(transaction, sessionId) {
 }
 
 export function downloadStatementTemplate() {
-  window.open(`${R1_BASE}/template`, "_blank", "noopener,noreferrer");
+  window.open(appendLangParam(`${R1_BASE}/template`), "_blank", "noopener,noreferrer");
 }
 
 export async function deleteUserData(sessionId) {
   const sid = sessionId || (typeof window !== "undefined" ? window.localStorage.getItem("spendshield-session-id") : "") || "demo";
-  const res = await fetch(`${R1_BASE}/user-data?session_id=${encodeURIComponent(sid)}`, {
+  const res = await fetch(appendLangParam(`${R1_BASE}/user-data?session_id=${encodeURIComponent(sid)}`), {
     method: "DELETE",
-    headers: sid ? { "X-Session-ID": sid } : {},
+    headers: {
+      ...(sid ? { "X-Session-ID": sid } : {}),
+      "Accept-Language": getCurrentLanguage(),
+    },
   });
   if (!res.ok) throw new Error(`Delete failed: ${res.status} ${res.statusText}`);
   return res.json();
@@ -115,8 +125,11 @@ export async function deleteUserData(sessionId) {
 
 export async function getShockCapacity(sessionId, limit = 0.1) {
   const sid = sessionId || (typeof window !== "undefined" ? window.localStorage.getItem("spendshield-session-id") : "") || "demo";
-  const res = await fetch(`${R1_BASE}/shock-capacity?limit=${limit}&session_id=${encodeURIComponent(sid)}`, {
-    headers: sid ? { "X-Session-ID": sid } : {},
+  const res = await fetch(appendLangParam(`${R1_BASE}/shock-capacity?limit=${limit}&session_id=${encodeURIComponent(sid)}`), {
+    headers: {
+      ...(sid ? { "X-Session-ID": sid } : {}),
+      "Accept-Language": getCurrentLanguage(),
+    },
   });
   if (!res.ok) throw new Error(`Shock Capacity request failed: ${res.status} ${res.statusText}`);
   return res.json();
@@ -146,11 +159,12 @@ export const getCalendar = (sessionId) => getJSON(R1_BASE, "/calendar", sessionI
 
 export async function lockPath(path, sessionId) {
   const sid = sessionId || (typeof window !== "undefined" ? window.localStorage.getItem("spendshield-session-id") : "") || "demo";
-  const res = await fetch(`${R1_BASE}/lock?session_id=${encodeURIComponent(sid)}`, {
+  const res = await fetch(appendLangParam(`${R1_BASE}/lock?session_id=${encodeURIComponent(sid)}`), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "X-Session-ID": sid,
+      "Accept-Language": getCurrentLanguage(),
     },
     body: JSON.stringify(path),
   });
@@ -160,8 +174,11 @@ export async function lockPath(path, sessionId) {
 
 export async function getLockedPath(lockId, sessionId) {
   const sid = sessionId || (typeof window !== "undefined" ? window.localStorage.getItem("spendshield-session-id") : "") || "demo";
-  const res = await fetch(`${R1_BASE}/lock/${encodeURIComponent(lockId)}?session_id=${encodeURIComponent(sid)}`, {
-    headers: { "X-Session-ID": sid },
+  const res = await fetch(appendLangParam(`${R1_BASE}/lock/${encodeURIComponent(lockId)}?session_id=${encodeURIComponent(sid)}`), {
+    headers: {
+      "X-Session-ID": sid,
+      "Accept-Language": getCurrentLanguage(),
+    },
   });
   if (!res.ok) throw new Error(`Get locked path failed: ${res.status} ${res.statusText}`);
   return res.json();

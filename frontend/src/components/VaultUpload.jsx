@@ -172,7 +172,7 @@ export default function VaultUpload({
         <div className="absolute top-0 left-3 right-3 h-20 rounded-2xl bg-slate-800 dark:bg-slate-900 border border-slate-700/60 shadow-md opacity-85 transform -rotate-1 flex items-start justify-between px-4 pt-2">
           <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-400">
             <Lock className="w-3 h-3 text-slate-400" />
-            <span>LOCKED RESERVE VAULT</span>
+            <span>{t("LOCKED RESERVE VAULT")}</span>
           </div>
           <span className="text-[10px] font-mono text-emerald-400 font-bold">#4921</span>
         </div>
@@ -341,7 +341,7 @@ export default function VaultUpload({
               onClick={handleSelectSample}
               className="bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-bold text-xs py-2.5 px-3 rounded-full transition-all text-center"
             >
-              Sample Data
+              {t("Sample Data")}
             </button>
           )}
         </div>

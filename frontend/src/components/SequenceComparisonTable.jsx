@@ -1,6 +1,7 @@
 // src/components/SequenceComparisonTable.jsx — Deep-dive sequence metrics table for Multi-Path Simulator
 import React from "react";
 import { ShieldCheck, AlertTriangle, Layers, TrendingUp, Info } from "lucide-react";
+import { useSettings } from "../context/SettingsContext";
 
 export default function SequenceComparisonTable({
   periods = [],
@@ -84,6 +85,7 @@ export default function SequenceComparisonTable({
     },
   ];
 
+  const { t } = useSettings();
   const dataRows = periods && periods.length > 0 ? periods : defaultPeriods;
 
   return (
@@ -97,10 +99,10 @@ export default function SequenceComparisonTable({
           </div>
           <div>
             <h3 className="text-sm font-bold text-zinc-900 dark:text-white tracking-tight">
-              Sequence Deep-Dive Metrics
+              {t("Sequence Deep-Dive Metrics")}
             </h3>
             <p className="text-[11px] text-zinc-400 dark:text-zinc-500">
-              Deterministic CRN-scored quantiles across simulated periods
+              {t("Deterministic CRN-scored quantiles across simulated periods")}
             </p>
           </div>
         </div>
@@ -129,15 +131,15 @@ export default function SequenceComparisonTable({
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-gray-100 dark:border-emerald-800/40 text-[11px] text-zinc-400 dark:text-zinc-500 uppercase tracking-wider font-bold">
-              <th className="py-2.5 px-3">Horizon</th>
-              <th className="py-2.5 px-3">Income</th>
-              <th className="py-2.5 px-3">EMI / Debt</th>
-              <th className="py-2.5 px-3">Discretionary</th>
-              <th className="py-2.5 px-3 text-rose-600 dark:text-rose-400">P10 (Stress)</th>
-              <th className="py-2.5 px-3 text-emerald-600 dark:text-emerald-400">P50 (Expected)</th>
-              <th className="py-2.5 px-3 text-teal-600 dark:text-teal-400">P90 (Optimistic)</th>
-              <th className="py-2.5 px-3">Breach Risk</th>
-              <th className="py-2.5 px-3">Trade-off Rationale</th>
+              <th className="py-2.5 px-3">{t("Horizon")}</th>
+              <th className="py-2.5 px-3">{t("Income")}</th>
+              <th className="py-2.5 px-3">{t("EMI / Debt")}</th>
+              <th className="py-2.5 px-3">{t("Discretionary")}</th>
+              <th className="py-2.5 px-3 text-rose-600 dark:text-rose-400">{t("P10 (Stress)")}</th>
+              <th className="py-2.5 px-3 text-emerald-600 dark:text-emerald-400">{t("P50 (Expected)")}</th>
+              <th className="py-2.5 px-3 text-teal-600 dark:text-teal-400">{t("P90 (Optimistic)")}</th>
+              <th className="py-2.5 px-3">{t("Breach Risk")}</th>
+              <th className="py-2.5 px-3">{t("Trade-off Rationale")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100/70 dark:divide-white/5 text-zinc-700 dark:text-zinc-200">
@@ -151,7 +153,7 @@ export default function SequenceComparisonTable({
                   className="hover:bg-gray-50/50 dark:hover:bg-zinc-800/30 transition-colors"
                 >
                   <td className="py-3 px-3 font-bold text-zinc-900 dark:text-white">
-                    {row.period_label || `Week ${row.week || idx + 1}`}
+                    {row.period_label || `${t("Week")} ${row.week || idx + 1}`}
                   </td>
                   <td className="py-3 px-3 font-semibold text-emerald-700 dark:text-emerald-400">
                     ₹{Math.round(row.income_p50 || row.income || 75000).toLocaleString("en-IN")}
@@ -183,7 +185,7 @@ export default function SequenceComparisonTable({
                     </span>
                   </td>
                   <td className="py-3 px-3 text-[11px] text-zinc-500 dark:text-zinc-400 max-w-xs truncate">
-                    {row.tradeoff_note || "Zero shortfall • Strict floor compliance"}
+                    {t(row.tradeoff_note || "Zero shortfall • Strict floor compliance")}
                   </td>
                 </tr>
               );

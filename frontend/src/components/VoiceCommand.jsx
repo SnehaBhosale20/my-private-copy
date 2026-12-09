@@ -3,6 +3,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { Mic, MicOff, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useSettings } from "../context/SettingsContext";
+import { R1_BASE } from "../api";
 
 export default function VoiceCommand({ className = "", onCommandExecuted = null }) {
   const { currentLanguage, isVoiceActive, setIsVoiceActive, showToast, t } = useSettings();
@@ -149,7 +150,7 @@ export default function VoiceCommand({ className = "", onCommandExecuted = null 
       formData.append("language", currentLanguage);
       formData.append("lang", currentLanguage);
 
-      const res = await fetch(`/api/voice?lang=${encodeURIComponent(currentLanguage)}`, {
+      const res = await fetch(`${R1_BASE}/voice?lang=${encodeURIComponent(currentLanguage)}`, {
         method: "POST",
         body: formData,
       });
@@ -169,8 +170,18 @@ export default function VoiceCommand({ className = "", onCommandExecuted = null 
       }
 
       // Show toast message with transcript & server response
-      const toastText = data.message || `Command: "${data.transcription}"`;
+      const toastText = data.message || `${t("Voice Command")}: "${data.transcription}"`;
       showToast(toastText, 4000);
+
+      // Speak reply in active locale when SpeechSynthesis is available
+      if (typeof window !== "undefined" && "speechSynthesis" in window && data.message) {
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(data.message);
+          utter.lang = currentLanguage === "hi" ? "hi-IN" : currentLanguage === "mr" ? "mr-IN" : "en-US";
+          window.speechSynthesis.speak(utter);
+        } catch (_) {}
+      }
     } catch (err) {
       console.warn("Voice endpoint fallback:", err);
       // Client-side fallback intent routing
@@ -190,6 +201,15 @@ export default function VoiceCommand({ className = "", onCommandExecuted = null 
       } else if (q.includes("transact") || q.includes("लेन") || q.includes("व्यवहार")) {
         targetRoute = "/transactions";
         msg = currentLanguage === "hi" ? "लेन-देन खोला जा रहा है" : currentLanguage === "mr" ? "व्यवहार उघडत आहे" : "Opening Transactions";
+      } else if (q.includes("plan") || q.includes("goal") || q.includes("योजना") || q.includes("आराखडा")) {
+        targetRoute = "/action-plan";
+        msg = currentLanguage === "hi" ? "एक्शन प्लान खोला जा रहा है" : currentLanguage === "mr" ? "कृती आराखडा उघडत आहे" : "Opening Action Plan";
+      } else if (q.includes("copilot") || q.includes("chat") || q.includes("सहायक")) {
+        targetRoute = "/copilot";
+        msg = currentLanguage === "hi" ? "एआई को-पायलट खोला जा रहा है" : currentLanguage === "mr" ? "एआय को-पायलट उघडत आहे" : "Opening Co-Pilot";
+      } else if (q.includes("review") || q.includes("समीक्षा") || q.includes("पुनरावलोकन")) {
+        targetRoute = "/review";
+        msg = currentLanguage === "hi" ? "समीक्षा कतार खोली जा रही है" : currentLanguage === "mr" ? "पुनरावलोकन रांग उघडत आहे" : "Opening Review Queue";
       }
 
       navigate(targetRoute);

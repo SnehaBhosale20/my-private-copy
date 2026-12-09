@@ -104,7 +104,7 @@ function RecurringTable({ payments }) {
                   {formatCurrency(lastAmount)}
                   {isSilentCreep && prevAmount > 0 && (
                     <span className="text-[10px] text-red-500 dark:text-red-400 block font-normal">
-                      from {formatCurrency(prevAmount)}
+                      {t("from")} {formatCurrency(prevAmount)}
                     </span>
                   )}
                 </td>

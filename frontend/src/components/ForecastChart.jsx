@@ -19,6 +19,7 @@ import {
 } from "recharts";
 import { fetchForecastReport } from "../api";
 import { ShieldCheck, BarChart3, TrendingUp, Sparkles, Layers } from "lucide-react";
+import { useSettings } from "../context/SettingsContext";
 
 function formatCurrency(value) {
   if (value === undefined || value === null) return "—";
@@ -32,6 +33,7 @@ export default function ForecastChart({
   customForecastData = null,
   hideDeclaredMethodCard = false,
 }) {
+  const { t } = useSettings();
   const [report, setReport] = useState(null);
   const [activeStream, setActiveStream] = useState("net"); // "net" | "income" | "expenses"
   const [loading, setLoading] = useState(false);
@@ -114,20 +116,19 @@ export default function ForecastChart({
             <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
               <div className="flex items-center gap-2">
                 <ShieldCheck size={20} className="text-teal-600" />
-                <h3 className="font-semibold text-slate-800 text-base">Multi-Path Probabilistic Forecast</h3>
+                <h3 className="font-semibold text-slate-800 text-base">{t("Multi-Path Probabilistic Forecast")}</h3>
                 <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                  Decision-grade (1–8w)
+                  {t("Decision-grade (1–8w)")}
                 </span>
               </div>
               <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-                <span>Nominal Level: <strong className="text-slate-700">80% (P10 to P90)</strong></span>
+                <span>{t("Nominal Level:")} <strong className="text-slate-700">{t("80% (P10 to P90)")}</strong></span>
                 <span>•</span>
-                <span>Confidence: <strong className="text-emerald-700">Calibrated</strong></span>
+                <span>{t("Confidence:")} <strong className="text-emerald-700">{t("Calibrated")}</strong></span>
               </div>
             </div>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Multi-path cashflow trajectory updated in real time based on active scenario levers. 
-              The solid emerald trajectory indicates the expected P50 path, while dotted green (P90) and dotted red (P10) delineate the empirical risk bounds.
+              {t("Multi-path cashflow trajectory updated in real time based on active scenario levers. The solid emerald trajectory indicates the expected P50 path, while dotted green (P90) and dotted red (P10) delineate the empirical risk bounds.")}
             </p>
           </div>
         )}
@@ -137,18 +138,18 @@ export default function ForecastChart({
             <div className="flex items-center gap-2">
               <BarChart3 size={18} className="text-slate-600" />
               <h4 className="font-semibold text-slate-800 text-sm">
-                Projected Liquidity Trajectory (P10 / P50 / P90 Bands)
+                {t("Projected Liquidity Trajectory (P10 / P50 / P90 Bands)")}
               </h4>
             </div>
             <div className="flex items-center gap-4 text-xs font-medium">
               <span className="flex items-center gap-1.5 text-emerald-700">
-                <span className="w-3 h-0.5 border-t-2 border-dashed border-emerald-500"></span> P90 Optimistic
+                <span className="w-3 h-0.5 border-t-2 border-dashed border-emerald-500"></span> {t("P90 Optimistic")}
               </span>
               <span className="flex items-center gap-1.5 text-emerald-800 font-semibold">
-                <span className="w-3 h-1 bg-emerald-600 rounded-full"></span> P50 Expected
+                <span className="w-3 h-1 bg-emerald-600 rounded-full"></span> {t("P50 Expected")}
               </span>
               <span className="flex items-center gap-1.5 text-rose-600">
-                <span className="w-3 h-0.5 border-t-2 border-dashed border-rose-500"></span> P10 Stress
+                <span className="w-3 h-0.5 border-t-2 border-dashed border-rose-500"></span> {t("P10 Stress")}
               </span>
             </div>
           </div>
@@ -186,7 +187,7 @@ export default function ForecastChart({
                 strokeWidth={2}
                 strokeDasharray="4 4"
                 dot={{ r: 3, fill: "#10B981" }}
-                name="P90 (Optimistic)"
+                name={t("P90 (Optimistic)")}
               />
               {/* P50: Solid emerald line */}
               <Line
@@ -195,7 +196,7 @@ export default function ForecastChart({
                 stroke="#059669"
                 strokeWidth={3}
                 dot={{ r: 4, fill: "#059669" }}
-                name="P50 (Expected)"
+                name={t("P50 (Expected)")}
               />
               {/* P10: Dotted red line */}
               <Line
@@ -205,7 +206,7 @@ export default function ForecastChart({
                 strokeWidth={2}
                 strokeDasharray="3 3"
                 dot={{ r: 3, fill: "#EF4444" }}
-                name="P10 (Stress)"
+                name={t("P10 (Stress)")}
               />
             </ComposedChart>
           </ResponsiveContainer>
@@ -223,11 +224,11 @@ export default function ForecastChart({
             <ShieldCheck size={20} className="text-teal-600" />
             <h3 className="font-semibold text-slate-800 text-base">Declared Method Card</h3>
             <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300">
-              Decision-grade (1–8w)
+              {t("Decision-grade (1–8w)")}
             </span>
           </div>
           <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
-            <span>Nominal Level: <strong className="text-slate-700">80% (P10 to P90)</strong></span>
+            <span>{t("Nominal Level:")} <strong className="text-slate-700">{t("80% (P10 to P90)")}</strong></span>
             <span>•</span>
             <span>Test Window: <strong className="text-slate-700">Months 25–36 (Untouched)</strong></span>
           </div>

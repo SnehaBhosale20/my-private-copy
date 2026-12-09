@@ -42,7 +42,7 @@ export default function SilentCreepCard({
             <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1">
               {t("Total Monthly Burden")}:{" "}
               <strong className="text-slate-900 dark:text-white font-bold">
-                +₹{Number(annualAmount).toLocaleString("en-IN")}/year
+                +₹{Number(annualAmount).toLocaleString("en-IN")}{t("/year")}
               </strong>{" "}
               {t("from your safe liquidity buffer.") || "from your safe liquidity buffer."}
             </p>
@@ -53,7 +53,7 @@ export default function SilentCreepCard({
         <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-rose-100 dark:border-rose-900/30">
           <div className="text-right">
             <span className="text-[10px] uppercase font-bold text-slate-400 dark:text-zinc-500 tracking-wider block">
-              {t("Total Monthly Burden")}
+              {t("Annualized Burden")}
             </span>
             <span className="text-lg font-black text-rose-600 dark:text-rose-400">
               ₹{Number(annualAmount).toLocaleString("en-IN")}

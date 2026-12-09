@@ -62,7 +62,7 @@ export default function Scenarios() {
       const roundP50 = Math.round(p50);
 
       fData.push({
-        label: `Wk ${w}`,
+        label: `${t("Wk")} ${w}`,
         p10: Math.max(0, p10),
         p50: roundP50,
         p90: p90,
@@ -71,7 +71,7 @@ export default function Scenarios() {
       const breachRisk = Math.max(0.01, Math.min(0.99, (25000 - p10) / 45000));
 
       pData.push({
-        period_label: `Week ${w}`,
+        period_label: `${t("Week")} ${w}`,
         income_p50: Math.round(weeklyInc),
         debt_service: Math.round(emi / 4.33),
         essentials: Math.round(fixed / 4.33),
@@ -82,10 +82,10 @@ export default function Scenarios() {
         reserve_breach_prob: Number(breachRisk.toFixed(2)),
         tradeoff_note:
           p10 > 25000
-            ? "Reserve intact; safe buffer maintained."
+            ? t("Reserve intact; safe buffer maintained.")
             : p50 > 25000
-            ? "Slight tail risk on reserve floor under P10 stress."
-            : "⚠️ High risk of liquid reserve breach under current trajectory.",
+            ? t("Slight tail risk on reserve floor under P10 stress.")
+            : t("⚠️ High risk of liquid reserve breach under current trajectory."),
       });
     }
 
@@ -182,7 +182,7 @@ export default function Scenarios() {
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
               {t("Deterministic Multi-Path Engine") || "Deterministic Multi-Path Engine"}
             </span>
-            <span className="text-xs text-zinc-400">• Monte Carlo + CRN Resampling</span>
+            <span className="text-xs text-zinc-400">• {t("Monte Carlo + CRN Resampling")}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-zinc-900 dark:text-white tracking-tight">
             {t("Multi-Path Simulator")}
@@ -227,7 +227,7 @@ export default function Scenarios() {
             {/* Quick Presets */}
             <div>
               <label className="text-xs font-bold text-zinc-500 uppercase tracking-wider block mb-2">
-                {t("Baseline")}
+                {t("Scenario Presets")}
               </label>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <button

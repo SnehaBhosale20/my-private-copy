@@ -109,7 +109,7 @@ export default function Login() {
     try {
       if (!isSupabaseConfigured || !supabase) {
         throw new Error(
-          "Authentication is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to the frontend environment.",
+          t("Authentication is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to the frontend environment."),
         );
       }
 
@@ -126,7 +126,7 @@ export default function Login() {
         if (signUpError) throw signUpError;
 
         if (!data.session || !data.user) {
-          setNotice("Account created. Check your email to confirm your address, then sign in.");
+          setNotice(t("Account created. Check your email to confirm your address, then sign in."));
           return;
         }
 
@@ -142,13 +142,14 @@ export default function Login() {
 
       if (signInError) throw signInError;
       if (!data.session || !data.user) {
-        throw new Error("Supabase did not return a user session.");
+        throw new Error(t("Supabase did not return a user session."));
       }
 
       persistSession(data.session, data.user);
       navigate("/onboarding");
     } catch (err) {
-      setError(err.message || "An unexpected error occurred. Please try again.");
+      const msg = err?.message || "";
+      setError(msg ? t(msg) : t("An unexpected error occurred. Please try again."));
     } finally {
       setIsLoading(false);
     }
@@ -160,10 +161,10 @@ export default function Login() {
 
     try {
       if (!isSupabaseConfigured || !supabase) {
-        throw new Error("Authentication is not configured yet.");
+        throw new Error(t("Authentication is not configured yet."));
       }
       if (!email.trim()) {
-        throw new Error("Enter your email address first.");
+        throw new Error(t("Enter your email address first."));
       }
 
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(
@@ -171,9 +172,10 @@ export default function Login() {
         { redirectTo: `${window.location.origin}/login` },
       );
       if (resetError) throw resetError;
-      setNotice("If an account exists for this email, a password-reset link has been sent.");
+      setNotice(t("If an account exists for this email, a password-reset link has been sent."));
     } catch (err) {
-      setError(err.message || "Unable to send the password-reset email.");
+      const msg = err?.message || "";
+      setError(msg ? t(msg) : t("Unable to send the password-reset email."));
     }
   };
 
@@ -182,7 +184,7 @@ export default function Login() {
     setNotice("");
     try {
       if (!isSupabaseConfigured || !supabase) {
-        throw new Error("Authentication is not configured yet.");
+        throw new Error(t("Authentication is not configured yet."));
       }
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider,
@@ -190,7 +192,8 @@ export default function Login() {
       });
       if (oauthError) throw oauthError;
     } catch (err) {
-      setError(err.message || "Unable to start social sign-in.");
+      const msg = err?.message || "";
+      setError(msg ? t(msg) : t("Unable to start social sign-in."));
     }
   };
 
@@ -243,7 +246,7 @@ export default function Login() {
         <div className="absolute top-8 left-8 sm:left-10 z-20 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800/40 shadow-xs backdrop-blur-md">
           <Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400 stroke-[2.5]" />
           <span className="text-xs font-bold text-emerald-900 dark:text-emerald-300">
-            Deterministic Cashflow Telemetry
+            {t("Deterministic Cashflow Telemetry")}
           </span>
         </div>
 
@@ -253,7 +256,7 @@ export default function Login() {
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
           </span>
-          <span>v2.4 Active</span>
+          <span>{t("v2.4 Active")}</span>
         </div>
 
         {/* =====================================================================
@@ -663,16 +666,13 @@ export default function Login() {
                 >
                   {t("password")}
                 </label>
-                <a
-                  href="#forgot"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handlePasswordReset();
-                  }}
-                  className="text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-medium transition-colors"
+                <button
+                  type="button"
+                  onClick={handlePasswordReset}
+                  className="text-xs text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-medium transition-colors cursor-pointer"
                 >
                   {t("Forgot password?")}
-                </a>
+                </button>
               </div>
               <div className="relative flex items-center">
                 <div className="absolute left-3.5 text-slate-400 dark:text-zinc-500 pointer-events-none">
@@ -692,7 +692,7 @@ export default function Login() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3.5 text-slate-400 dark:text-zinc-500 hover:text-slate-600 dark:hover:text-zinc-300 transition-colors p-0.5 cursor-pointer"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? t("Hide password") : t("Show password")}
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" />
@@ -735,11 +735,11 @@ export default function Login() {
               {isLoading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin text-white" />
-                  <span>{authMode === "sign_up" ? "Creating account..." : t("Signing in...")}</span>
+                  <span>{authMode === "sign_up" ? t("Creating account...") : t("Signing in...")}</span>
                 </>
               ) : (
                 <>
-                  <span>{authMode === "sign_up" ? "Create account" : t("sign_in")}</span>
+                  <span>{authMode === "sign_up" ? t("Create account") : t("sign_in")}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -748,30 +748,29 @@ export default function Login() {
 
           {/* Bottom Links: "No account? Sign up" */}
           <div className="pt-2 text-center text-xs text-slate-600 dark:text-zinc-400 w-full">
-            <span>{authMode === "sign_up" ? "Already have an account? " : t("No account? ")}</span>
-            <a
-              href="#signup"
-              onClick={(e) => {
-                e.preventDefault();
+            <span>{authMode === "sign_up" ? t("Already have an account? ") : t("No account? ")}</span>
+            <button
+              type="button"
+              onClick={() => {
                 setAuthMode((mode) => mode === "sign_up" ? "sign_in" : "sign_up");
                 setError("");
                 setNotice("");
               }}
-              className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-semibold transition-colors"
+              className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-semibold transition-colors cursor-pointer"
             >
               {authMode === "sign_up" ? t("sign_in") : t("Sign up")}
-            </a>
+            </button>
           </div>
 
           {/* Quick Demo Credentials Pill for Reviewers */}
           <div className="pt-4 border-t border-slate-200 dark:border-zinc-800/60 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-500 w-full">
-            <span>Use an account created in Supabase</span>
+            <span>{t("Use an account created in Supabase")}</span>
             <button
               type="button"
               onClick={handleDemoFill}
               className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-bold hover:underline transition-all cursor-pointer"
             >
-              Auto-fill credentials
+              {t("Auto-fill credentials")}
             </button>
           </div>
         </div>

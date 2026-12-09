@@ -10,7 +10,7 @@ export const LANGUAGES = [
 ];
 
 export default function LanguageSelector({ className = "" }) {
-  const { currentLanguage, setLanguage } = useSettings();
+  const { currentLanguage, setLanguage, t } = useSettings();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -45,9 +45,9 @@ export default function LanguageSelector({ className = "" }) {
 
       {/* Dropdown Menu */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-44 rounded-2xl bg-white/95 dark:bg-[#072418]/95 backdrop-blur-xl border border-slate-200/80 dark:border-emerald-800/60 shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 mt-2 min-w-44 w-max rounded-2xl bg-white/95 dark:bg-[#072418]/95 backdrop-blur-xl border border-slate-200/80 dark:border-emerald-800/60 shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
           <div className="px-3 py-1.5 text-[10px] uppercase font-bold tracking-wider text-zinc-400 border-b border-gray-100 dark:border-white/5">
-            Select Language / भाषा
+            {t("Select Language / भाषा")}
           </div>
 
           {LANGUAGES.map((lang) => {

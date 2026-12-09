@@ -826,6 +826,23 @@ def get_bill_calendar(
     return _priority_calendar_data(effective_session_id)
 
 
+@app.get("/api/session-status")
+def get_session_status(
+    session_id: str | None = Query(default=None),
+    x_session_id: str | None = Header(default=None),
+):
+    """Check whether this account session already has a persisted bank statement."""
+    effective_session_id = _engine_session_id(session_id, x_session_id)
+    if effective_session_id == "demo":
+        return {"has_statement": False, "transaction_count": 0, "transactions": []}
+    txns = stored_transactions(effective_session_id)
+    return {
+        "has_statement": len(txns) > 0,
+        "transaction_count": len(txns),
+        "transactions": txns,
+    }
+
+
 @app.get("/api/dashboard")
 def get_dashboard_data(
     horizon: str = Query(default="Weekly"),
@@ -1029,14 +1046,82 @@ def get_dashboard_data(
         for cat in base_categories
     ]
 
+    user_txns = stored_transactions(effective_session_id) if effective_session_id != "demo" else []
+    if user_txns:
+        total_credit = sum(float(t.get("amount", 0)) for t in user_txns if str(t.get("type", "")).lower() == "credit")
+        total_debit = sum(float(t.get("amount", 0)) for t in user_txns if str(t.get("type", "")).lower() == "debit")
+        latest_bal = next((float(t["balance"]) for t in reversed(user_txns) if t.get("balance") not in (None, 0, 0.0)), None)
+        computed_liquid = latest_bal if latest_bal is not None else max(0.0, total_credit - total_debit)
+        if computed_liquid > 0:
+            liquid_balance = round(computed_liquid, 2)
+
+        palette = [
+            ("shopping", "Personal Shopping", "#0D9488", "#2DD4BF"),
+            ("food", "Food & Dining", "#059669", "#34D399"),
+            ("bills", "Bills & Utilities", "#6366F1", "#818CF8"),
+            ("transit", "Transit & Travel", "#0284C7", "#38BDF8"),
+            ("entertainment", "Entertainment", "#F59E0B", "#FBBF24"),
+            ("festivals", "Other & Transfers", "#10B981", "#6EE7B7"),
+        ]
+        cat_buckets = {p[1]: 0.0 for p in palette}
+        for t in user_txns:
+            if str(t.get("type", "")).lower() != "debit":
+                continue
+            amt = float(t.get("amount", 0))
+            narr = str(t.get("narration", "")).lower()
+            raw_cat = str(t.get("category", "")).lower()
+            if any(k in narr or k in raw_cat for k in ("swiggy", "zomato", "food", "dining", "cafe", "restaurant", "grocery", "blinkit", "zepto")):
+                cat_buckets["Food & Dining"] += amt
+            elif any(k in narr or k in raw_cat for k in ("amazon", "flipkart", "myntra", "shop", "mall", "elpro", "store")):
+                cat_buckets["Personal Shopping"] += amt
+            elif any(k in narr or k in raw_cat for k in ("rent", "emi", "electricity", "power", "bill", "broadband", "jio", "airtel", "insurance", "utility")):
+                cat_buckets["Bills & Utilities"] += amt
+            elif any(k in narr or k in raw_cat for k in ("uber", "ola", "metro", "fuel", "petrol", "irctc", "flight", "travel", "transit")):
+                cat_buckets["Transit & Travel"] += amt
+            elif any(k in narr or k in raw_cat for k in ("netflix", "spotify", "movie", "bookmyshow", "prime", "youtube")):
+                cat_buckets["Entertainment"] += amt
+            else:
+                cat_buckets["Other & Transfers"] += amt
+
+        dynamic_cats = [
+            {
+                "id": cid,
+                "name": lang_map.get(cname, cname),
+                "amount": float(round(cat_buckets[cname], 2)),
+                "colorLight": clight,
+                "colorDark": cdark,
+            }
+            for cid, cname, clight, cdark in palette
+            if cat_buckets[cname] > 0
+        ]
+        if dynamic_cats:
+            spending_categories = dynamic_cats
+
+        debit_bills = [
+            {
+                "id": str(t.get("id") or f"u-bill-{idx}"),
+                "name": str(t.get("narration") or "Scheduled Payment")[:42],
+                "amount": float(t.get("amount", 0)),
+                "date": str(t.get("date") or "2026-10-15"),
+                "category": lang_map.get("Bills & Utilities", "Bills & Utilities"),
+                "account": "Uploaded Statement",
+            }
+            for idx, t in enumerate(user_txns)
+            if str(t.get("type", "")).lower() == "debit"
+        ][:6]
+        if debit_bills:
+            upcoming_bills = debit_bills
+
     return {
         "status": "ok",
         "horizon": horizon_key,
+        "has_statement": len(user_txns) > 0,
         "liquid_balance": float(liquid_balance),
         "locked_reserve": float(locked_reserve),
         "adherence_score": float(adherence_score),
         "upcoming_bills": upcoming_bills,
         "spending_categories": spending_categories,
+        "transactions": user_txns,
     }
 
 

@@ -157,8 +157,19 @@ export default function Onboarding() {
 
   // Right Column: Load Pre-configured Synthetic Demo Persona A (Instant Route)
   const handleDemoLoad = () => {
+    const sid = localStorage.getItem("spendshield-session-id") || "demo";
     localStorage.setItem("spendshield_data_source", "persona_a");
     localStorage.setItem("spendshield_persona", "Persona A (RBI Calibrated)");
+    try {
+      const map = JSON.parse(localStorage.getItem("spendshield_account_statements") || "{}");
+      map[sid] = {
+        hasStatement: true,
+        source: "persona_a",
+        fileName: "Persona A (RBI Calibrated)",
+        updatedAt: new Date().toISOString(),
+      };
+      localStorage.setItem("spendshield_account_statements", JSON.stringify(map));
+    } catch (_) {}
     navigate("/dashboard");
   };
 

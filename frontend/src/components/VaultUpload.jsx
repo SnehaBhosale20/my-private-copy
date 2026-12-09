@@ -80,9 +80,24 @@ export default function VaultUpload({
       if (typeof window !== "undefined") {
         localStorage.setItem("spendshield_data_source", "user_uploaded");
         localStorage.setItem("spendshield_uploaded_file", file.name);
-        if (Array.isArray(data?.accepted)) {
-          localStorage.setItem("spendshield_uploaded_transactions", JSON.stringify(data.accepted));
-        }
+        const acceptedRows = Array.isArray(data?.accepted) ? data.accepted : [];
+        localStorage.setItem("spendshield_uploaded_transactions", JSON.stringify(acceptedRows));
+        try {
+          const map = JSON.parse(localStorage.getItem("spendshield_account_statements") || "{}");
+          map[sessionId] = {
+            hasStatement: true,
+            source: "user_uploaded",
+            fileName: file.name,
+            transactions: acceptedRows,
+            updatedAt: new Date().toISOString(),
+          };
+          localStorage.setItem("spendshield_account_statements", JSON.stringify(map));
+        } catch (_) {}
+        window.dispatchEvent(
+          new CustomEvent("spendshield-statement-updated", {
+            detail: { sessionId, fileName: file.name, transactions: acceptedRows },
+          })
+        );
       }
       setFeedback(`✓ Ingestion verified: ${count} transactions loaded into defensive engine!`);
       if (onUploadSuccess) {

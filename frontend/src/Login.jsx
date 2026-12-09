@@ -107,6 +107,60 @@ export default function Login() {
   const [notice, setNotice] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
+  const resolvePostLoginRoute = async (sessionId) => {
+    let savedEntry = null;
+    try {
+      const map = JSON.parse(localStorage.getItem("spendshield_account_statements") || "{}");
+      savedEntry = map[sessionId] || null;
+    } catch (_) {}
+
+    if (savedEntry?.hasStatement) {
+      localStorage.setItem("spendshield_data_source", savedEntry.source || "user_uploaded");
+      if (savedEntry.fileName) {
+        localStorage.setItem("spendshield_uploaded_file", savedEntry.fileName);
+      }
+      if (Array.isArray(savedEntry.transactions)) {
+        localStorage.setItem("spendshield_uploaded_transactions", JSON.stringify(savedEntry.transactions));
+      }
+      return "/dashboard";
+    }
+
+    try {
+      const apiBase = import.meta.env.DEV
+        ? "http://127.0.0.1:8000/api"
+        : "https://spendshield-tj9v.onrender.com/api";
+      const res = await fetch(`${apiBase}/session-status?session_id=${encodeURIComponent(sessionId)}`, {
+        headers: { "X-Session-ID": sessionId },
+      });
+      if (res.ok) {
+        const statusData = await res.json();
+        if (statusData?.has_statement) {
+          const txns = Array.isArray(statusData.transactions) ? statusData.transactions : [];
+          localStorage.setItem("spendshield_data_source", "user_uploaded");
+          localStorage.setItem("spendshield_uploaded_file", "Saved Bank Statement");
+          localStorage.setItem("spendshield_uploaded_transactions", JSON.stringify(txns));
+          try {
+            const map = JSON.parse(localStorage.getItem("spendshield_account_statements") || "{}");
+            map[sessionId] = {
+              hasStatement: true,
+              source: "user_uploaded",
+              fileName: "Saved Bank Statement",
+              transactions: txns,
+              updatedAt: new Date().toISOString(),
+            };
+            localStorage.setItem("spendshield_account_statements", JSON.stringify(map));
+          } catch (_) {}
+          return "/dashboard";
+        }
+      }
+    } catch (_) {}
+
+    localStorage.removeItem("spendshield_data_source");
+    localStorage.removeItem("spendshield_uploaded_file");
+    localStorage.removeItem("spendshield_uploaded_transactions");
+    return "/onboarding";
+  };
+
   const persistSession = ({ token, userEmail = "", userPhone = "", userName = "", sessionId }) => {
     localStorage.setItem("token", token || `local_${Date.now()}`);
     if (userEmail) {
@@ -141,7 +195,8 @@ export default function Login() {
           userName: session.user.user_metadata?.full_name || "",
           sessionId: session.user.id,
         });
-        navigate("/onboarding", { replace: true });
+        const nextRoute = await resolvePostLoginRoute(session.user.id);
+        navigate(nextRoute, { replace: true });
       }
     };
 
@@ -206,7 +261,8 @@ export default function Login() {
               userName: cleanName || cleanEmail.split("@")[0],
               sessionId: data.user.id,
             });
-            navigate("/onboarding");
+            const nextRoute = await resolvePostLoginRoute(data.user.id);
+            navigate(nextRoute);
             return;
           }
         } else {
@@ -222,7 +278,8 @@ export default function Login() {
               userName: data.user.user_metadata?.full_name || cleanEmail.split("@")[0],
               sessionId: data.user.id,
             });
-            navigate("/onboarding");
+            const nextRoute = await resolvePostLoginRoute(data.user.id);
+            navigate(nextRoute);
             return;
           }
         }
@@ -254,7 +311,8 @@ export default function Login() {
           userName: displayName,
           sessionId,
         });
-        navigate("/onboarding");
+        const nextRoute = await resolvePostLoginRoute(sessionId);
+        navigate(nextRoute);
         return;
       }
 
@@ -271,7 +329,8 @@ export default function Login() {
           userName: existing.name || "",
           sessionId: existing.sessionId,
         });
-        navigate("/onboarding");
+        const nextRoute = await resolvePostLoginRoute(existing.sessionId);
+        navigate(nextRoute);
         return;
       }
 
@@ -296,7 +355,8 @@ export default function Login() {
         userName: displayName,
         sessionId,
       });
-      navigate("/onboarding");
+      const nextRoute = await resolvePostLoginRoute(sessionId);
+      navigate(nextRoute);
     } catch (err) {
       const msg = err?.message || "";
       setError(msg ? t(msg) : t("An unexpected error occurred. Please try again."));

@@ -2159,28 +2159,74 @@ export default function App() {
     }
   }, [isDarkMode]);
 
-  // FastAPI Dashboard Telemetry Logic connected to timeHorizon
+  // FastAPI Dashboard Telemetry Logic connected to active account session & timeHorizon
   useEffect(() => {
     let isMounted = true;
+    const applySavedTransactions = (rows) => {
+      if (!Array.isArray(rows) || rows.length === 0) return;
+      const mapped = rows.map((tx, idx) => {
+        const isCredit = String(tx?.type || "").toLowerCase() === "credit";
+        const amt = Math.abs(Number(tx?.amount || 0));
+        return {
+          id: tx?.id || `stmt-${idx + 1}`,
+          date: tx?.date || "2026-10-01",
+          merchant: tx?.narration || tx?.merchant || "Bank Transaction",
+          category: tx?.category && tx.category !== "uncategorised" ? tx.category : isCredit ? "Income" : "General",
+          amount: isCredit ? amt : -amt,
+          status: "Completed",
+          type: isCredit ? "credit" : "debit",
+        };
+      });
+      setTransactionsList(mapped);
+    };
+
     const fetchDashboardTelemetry = async () => {
       setIsLoading(true);
+      const sessionId =
+        typeof window !== "undefined"
+          ? window.localStorage.getItem("spendshield-session-id") || "demo"
+          : "demo";
+
+      try {
+        const cachedRaw = localStorage.getItem("spendshield_uploaded_transactions");
+        if (cachedRaw) {
+          const cachedRows = JSON.parse(cachedRaw);
+          if (isMounted && Array.isArray(cachedRows) && cachedRows.length > 0) {
+            applySavedTransactions(cachedRows);
+          }
+        }
+      } catch (_) {}
+
       try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 3500);
+        const apiBase = import.meta.env.DEV
+          ? "http://127.0.0.1:8000/api"
+          : "https://spendshield-tj9v.onrender.com/api";
 
-        const res = await fetch(`/api/dashboard?horizon=${encodeURIComponent(timeHorizon)}&lang=${encodeURIComponent(currentLanguage)}`, {
-          signal: controller.signal,
-          headers: {
-            Accept: "application/json",
-            "Accept-Language": currentLanguage,
-          },
-        });
+        const res = await fetch(
+          `${apiBase}/dashboard?horizon=${encodeURIComponent(timeHorizon)}&lang=${encodeURIComponent(currentLanguage)}&session_id=${encodeURIComponent(sessionId)}`,
+          {
+            signal: controller.signal,
+            headers: {
+              Accept: "application/json",
+              "Accept-Language": currentLanguage,
+              "X-Session-ID": sessionId,
+            },
+          }
+        );
         clearTimeout(timeoutId);
 
         if (res.ok) {
           const data = await res.json();
           if (isMounted) {
             setDashboardData(data);
+            if (Array.isArray(data?.transactions) && data.transactions.length > 0) {
+              applySavedTransactions(data.transactions);
+              try {
+                localStorage.setItem("spendshield_uploaded_transactions", JSON.stringify(data.transactions));
+              } catch (_) {}
+            }
             setBackendStatus("connected");
           }
         } else {
@@ -2196,10 +2242,13 @@ export default function App() {
     };
 
     fetchDashboardTelemetry();
+    const handleStatementUpdated = () => fetchDashboardTelemetry();
+    window.addEventListener("spendshield-statement-updated", handleStatementUpdated);
     return () => {
       isMounted = false;
+      window.removeEventListener("spendshield-statement-updated", handleStatementUpdated);
     };
-  }, [timeHorizon, currentLanguage]);
+  }, [timeHorizon, currentLanguage, location.pathname]);
 
   // Co-Pilot Chat Handlers
   const handleSendMessage = async (textToSend) => {
@@ -4694,6 +4743,9 @@ export default function App() {
                   localStorage.removeItem("user_phone");
                   localStorage.removeItem("user_name");
                   localStorage.removeItem("spendshield-session-id");
+                  localStorage.removeItem("spendshield_data_source");
+                  localStorage.removeItem("spendshield_uploaded_file");
+                  localStorage.removeItem("spendshield_uploaded_transactions");
                   navigate("/login");
                 }}
                 title="Sign Out / Go to Login Screen"

@@ -4470,7 +4470,10 @@ export default function App() {
   // ==========================================================================
   // ROUTE RENDERING (Placed strictly below all hooks & component functions)
   // ==========================================================================
-  if (location.pathname === "/login") {
+  const isAuthenticated =
+    typeof window !== "undefined" && Boolean(localStorage.getItem("token"));
+
+  if (location.pathname === "/login" || !isAuthenticated) {
     return <Login />;
   }
 

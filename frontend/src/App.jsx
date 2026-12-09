@@ -2108,11 +2108,15 @@ export default function App() {
   const [txCategoryFilter, setTxCategoryFilter] = useState("all");
   const [txAccountFilter, setTxAccountFilter] = useState("all");
 
-  // Tab 3: Action Plan States
+  // Tab 3: Action Plan States (AI Budget Advisor + Manual User Override)
+  const [goalName, setGoalName] = useState("Buy a ₹90,000 Laptop");
   const [targetAmount, setTargetAmount] = useState(90000);
-  const [foodFlex, setFoodFlex] = useState(75);
-  const [shoppingFlex, setShoppingFlex] = useState(50);
+  const [targetMonths, setTargetMonths] = useState(4);
+  const [planStrategy, setPlanStrategy] = useState("recommended");
+  const [foodFlex, setFoodFlex] = useState(40);
+  const [shoppingFlex, setShoppingFlex] = useState(55);
   const [travelFlex, setTravelFlex] = useState(25);
+  const [lastEditedCategory, setLastEditedCategory] = useState(null);
   const [actionPlanSaved, setActionPlanSaved] = useState(false);
 
   // Tab 4: Scenarios State
@@ -2387,12 +2391,105 @@ export default function App() {
     "Review",
   ];
 
-  const monthlyFreedCashflow = Math.round(
-    foodFlex * 95 + shoppingFlex * 80 + travelFlex * 50
+  const spendCats = dashboardData?.spending_categories || DEFAULT_DASHBOARD_DATA.spending_categories;
+  const foodMonthlySpend = spendCats.find((c) => c.id === "food")?.amount ?? 14800;
+  const shoppingMonthlySpend = spendCats.find((c) => c.id === "shopping")?.amount ?? 16500;
+  const travelMonthlySpend =
+    (spendCats.find((c) => c.id === "entertainment")?.amount ?? 4200) +
+    (spendCats.find((c) => c.id === "transit")?.amount ?? 4600);
+
+  const foodEssentialFloor = 5300;
+  const shoppingEssentialFloor = 8500;
+  const travelEssentialFloor = 3800;
+
+  const foodTrimmableMax = Math.max(2000, foodMonthlySpend - foodEssentialFloor);
+  const shoppingTrimmableMax = Math.max(2000, shoppingMonthlySpend - shoppingEssentialFloor);
+  const travelTrimmableMax = Math.max(1500, travelMonthlySpend - travelEssentialFloor);
+
+  const safeLiquidNow = dashboardData?.liquid_balance ?? 12450;
+  const baselineMonthlySurplus = 11500;
+
+  const computeRecommendedCuts = (goalAmt, months, mode = "recommended") => {
+    const safeGoal = Math.max(1000, Number(goalAmt) || 90000);
+    const safeMonths = Math.max(1, Number(months) || 4);
+    const paceMultiplier = mode === "gentle" ? 0.72 : mode === "fast" ? 1.3 : 1.0;
+    const requiredMonthlyTotal = (safeGoal / safeMonths) * paceMultiplier;
+    let remainingGap = Math.max(1500, requiredMonthlyTotal - baselineMonthlySurplus);
+
+    const shopWeight = mode === "gentle" ? 0.35 : mode === "fast" ? 0.5 : 0.45;
+    const shopCutRs = Math.min(shoppingTrimmableMax, remainingGap * shopWeight);
+    const recShop = Math.min(90, Math.max(10, Math.round((shopCutRs / shoppingTrimmableMax) * 100)));
+    remainingGap = Math.max(0, remainingGap - (recShop / 100) * shoppingTrimmableMax);
+
+    const foodCutRs = Math.min(foodTrimmableMax, remainingGap * 0.68);
+    const recFood = Math.min(85, Math.max(10, Math.round((foodCutRs / foodTrimmableMax) * 100)));
+    remainingGap = Math.max(0, remainingGap - (recFood / 100) * foodTrimmableMax);
+
+    const recTravel = Math.min(80, Math.max(0, Math.round((remainingGap / travelTrimmableMax) * 100)));
+    return { food: recFood, shopping: recShop, travel: recTravel };
+  };
+
+  const recommendedCuts = computeRecommendedCuts(
+    targetAmount,
+    targetMonths,
+    planStrategy === "custom" ? "recommended" : planStrategy
   );
+
+  const applyStrategyPreset = (mode, customTarget = targetAmount, customMonths = targetMonths) => {
+    const cuts = computeRecommendedCuts(customTarget, customMonths, mode);
+    setPlanStrategy(mode);
+    setFoodFlex(cuts.food);
+    setShoppingFlex(cuts.shopping);
+    setTravelFlex(cuts.travel);
+    setLastEditedCategory(null);
+  };
+
+  const handleAutoBalanceOthers = () => {
+    const neededCut = Math.max(0, Math.ceil(targetAmount / Math.max(1, targetMonths)) - baselineMonthlySurplus);
+    if (lastEditedCategory === "travel") {
+      const fixed = (travelFlex / 100) * travelTrimmableMax;
+      const rem = Math.max(0, neededCut - fixed);
+      const newShop = Math.min(100, Math.round(((rem * 0.52) / shoppingTrimmableMax) * 100));
+      const remAfterShop = Math.max(0, rem - (newShop / 100) * shoppingTrimmableMax);
+      const newFood = Math.min(100, Math.round((remAfterShop / foodTrimmableMax) * 100));
+      setShoppingFlex(newShop);
+      setFoodFlex(newFood);
+    } else if (lastEditedCategory === "shopping") {
+      const fixed = (shoppingFlex / 100) * shoppingTrimmableMax;
+      const rem = Math.max(0, neededCut - fixed);
+      const newFood = Math.min(100, Math.round(((rem * 0.68) / foodTrimmableMax) * 100));
+      const remAfterFood = Math.max(0, rem - (newFood / 100) * foodTrimmableMax);
+      const newTravel = Math.min(100, Math.round((remAfterFood / travelTrimmableMax) * 100));
+      setFoodFlex(newFood);
+      setTravelFlex(newTravel);
+    } else {
+      const fixed = (foodFlex / 100) * foodTrimmableMax;
+      const rem = Math.max(0, neededCut - fixed);
+      const newShop = Math.min(100, Math.round(((rem * 0.65) / shoppingTrimmableMax) * 100));
+      const remAfterShop = Math.max(0, rem - (newShop / 100) * shoppingTrimmableMax);
+      const newTravel = Math.min(100, Math.round((remAfterShop / travelTrimmableMax) * 100));
+      setShoppingFlex(newShop);
+      setTravelFlex(newTravel);
+    }
+  };
+
+  const foodMonthlyCut = Math.round((foodFlex / 100) * foodTrimmableMax);
+  const shoppingMonthlyCut = Math.round((shoppingFlex / 100) * shoppingTrimmableMax);
+  const travelMonthlyCut = Math.round((travelFlex / 100) * travelTrimmableMax);
+
+  const monthlyFreedCashflow = foodMonthlyCut + shoppingMonthlyCut + travelMonthlyCut;
+  const totalMonthlyGoalContribution = monthlyFreedCashflow + baselineMonthlySurplus;
+  const estimatedMonthsToGoal = Number(
+    (Math.max(1000, targetAmount) / Math.max(1, totalMonthlyGoalContribution)).toFixed(1)
+  );
+  const unmanagedMonthsToGoal = Number(
+    (Math.max(1000, targetAmount) / Math.max(1, baselineMonthlySurplus)).toFixed(1)
+  );
+  const monthsSavedVsDefault = Math.max(0, Number((unmanagedMonthsToGoal - estimatedMonthsToGoal).toFixed(1)));
+  const canAffordOutrightToday = safeLiquidNow >= targetAmount;
   const targetFundedPercentage = Math.min(
     100,
-    Math.round(((monthlyFreedCashflow * 3) / targetAmount) * 100)
+    Math.round(((totalMonthlyGoalContribution * Math.max(1, targetMonths)) / Math.max(1, targetAmount)) * 100)
   );
 
   // ==========================================================================
@@ -2874,6 +2971,145 @@ export default function App() {
               </div>
             )}
 
+            {/* AI BUDGET & AFFORDABILITY ADVISOR CARD */}
+            <div className="bg-gradient-to-br from-emerald-950 via-[#0a3622] to-emerald-900 rounded-3xl border border-emerald-700/40 p-6 sm:p-7 text-white shadow-xl space-y-5">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-400/20 text-emerald-300 border border-emerald-400/30">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      {t("AI Budget & Affordability Advisor")}
+                    </span>
+                    <span
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold border ${
+                        canAffordOutrightToday
+                          ? "bg-emerald-500/25 text-emerald-200 border-emerald-400/40"
+                          : "bg-amber-400/20 text-amber-200 border-amber-300/40"
+                      }`}
+                    >
+                      {canAffordOutrightToday
+                        ? t("Outright Today: Safe to Buy")
+                        : t("Outright Today: Not Safe (Use Plan Below)")}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-emerald-100/90 pt-1">
+                    {canAffordOutrightToday
+                      ? t("Your safe liquid balance covers this goal right now without touching your ₹25,000 emergency floor or upcoming bills.")
+                      : `${t("Buying outright today would breach your ₹25,000 emergency reserve and locked bills. Follow the recommended trims below to buy safely in")} ${estimatedMonthsToGoal} ${t("Months")}.`}
+                  </p>
+                </div>
+
+                {/* Strategy Presets + Custom Override Indicator */}
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {[
+                    { id: "recommended", label: "AI Recommended" },
+                    { id: "gentle", label: "Gentle Pace" },
+                    { id: "fast", label: "Fast-Track" },
+                  ].map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => applyStrategyPreset(mode.id)}
+                      className={`px-3.5 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+                        planStrategy === mode.id
+                          ? "bg-emerald-400 text-emerald-950 shadow-md"
+                          : "bg-white/10 hover:bg-white/20 text-emerald-100 border border-white/15"
+                      }`}
+                    >
+                      {t(mode.label)}
+                    </button>
+                  ))}
+                  {planStrategy === "custom" && (
+                    <span className="px-3 py-2 rounded-2xl text-xs font-bold bg-amber-400/20 text-amber-200 border border-amber-300/40">
+                      {t("Custom Override")}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Actionable Recommended Cuts Summary */}
+              <div className="pt-4 border-t border-emerald-700/50 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">
+                    {t("Where SpendShield Recommends Trimming")}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {planStrategy === "custom" && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleAutoBalanceOthers}
+                          className="px-3 py-1 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          {t("Auto-Balance Others")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => applyStrategyPreset("recommended")}
+                          className="px-3 py-1 rounded-xl bg-emerald-400 text-emerald-950 hover:bg-emerald-300 text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          {t("Reset to AI")}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-black/20 border border-emerald-700/40 flex items-center justify-between">
+                    <div>
+                      <div className="text-xs font-bold text-white">{t("Personal Shopping")}</div>
+                      <div className="text-[11px] text-emerald-200/80">
+                        {t("Current Spend:")} ₹{shoppingMonthlySpend.toLocaleString()}{t("/mo")}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-sm font-black text-emerald-300">
+                        -₹{Math.round((recommendedCuts.shopping / 100) * shoppingTrimmableMax).toLocaleString()}{t("/mo")}
+                      </div>
+                      <div className="text-[10px] font-bold text-emerald-200/70">
+                        {recommendedCuts.shopping}% {t("Cut")}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-black/20 border border-emerald-700/40 flex items-center justify-between">
+                    <div>
+                      <div className="text-xs font-bold text-white">{t("Food & Dining")}</div>
+                      <div className="text-[11px] text-emerald-200/80">
+                        {t("Current Spend:")} ₹{foodMonthlySpend.toLocaleString()}{t("/mo")}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-sm font-black text-emerald-300">
+                        -₹{Math.round((recommendedCuts.food / 100) * foodTrimmableMax).toLocaleString()}{t("/mo")}
+                      </div>
+                      <div className="text-[10px] font-bold text-emerald-200/70">
+                        {recommendedCuts.food}% {t("Cut")}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-black/20 border border-emerald-700/40 flex items-center justify-between">
+                    <div>
+                      <div className="text-xs font-bold text-white">{t("Outings & Entertainment")}</div>
+                      <div className="text-[11px] text-emerald-200/80">
+                        {t("Current Spend:")} ₹{travelMonthlySpend.toLocaleString()}{t("/mo")}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-sm font-black text-emerald-300">
+                        -₹{Math.round((recommendedCuts.travel / 100) * travelTrimmableMax).toLocaleString()}{t("/mo")}
+                      </div>
+                      <div className="text-[10px] font-bold text-emerald-200/70">
+                        {recommendedCuts.travel}% {t("Cut")}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 space-y-6">
                 <div className="bg-white dark:bg-[#0a3622] rounded-3xl border border-gray-100 dark:border-emerald-800/40 p-6 sm:p-7 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.25)] space-y-4">
@@ -2892,15 +3128,15 @@ export default function App() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
                     <div>
                       <label className="text-[11px] uppercase tracking-wider font-bold text-zinc-400 block mb-1">
                         {t("Goal Name")}
                       </label>
                       <input
                         type="text"
-                        key={currentLanguage}
-                        defaultValue={t("Buy a ₹90,000 Laptop")}
+                        value={goalName}
+                        onChange={(e) => setGoalName(e.target.value)}
                         className="w-full px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700 text-xs font-bold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
                     </div>
@@ -2912,10 +3148,39 @@ export default function App() {
                       <input
                         type="number"
                         value={targetAmount}
-                        onChange={(e) => setTargetAmount(Number(e.target.value))}
+                        onChange={(e) => {
+                          const nextAmt = Math.max(0, Number(e.target.value));
+                          setTargetAmount(nextAmt);
+                          if (planStrategy !== "custom") {
+                            applyStrategyPreset(planStrategy, nextAmt, targetMonths);
+                          }
+                        }}
                         step="5000"
                         className="w-full px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700 text-xs font-bold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] uppercase tracking-wider font-bold text-zinc-400 block mb-1">
+                        {t("Target Timeline")}
+                      </label>
+                      <select
+                        value={targetMonths}
+                        onChange={(e) => {
+                          const nextMonths = Number(e.target.value);
+                          setTargetMonths(nextMonths);
+                          if (planStrategy !== "custom") {
+                            applyStrategyPreset(planStrategy, targetAmount, nextMonths);
+                          }
+                        }}
+                        className="w-full px-4 py-2.5 rounded-2xl bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700 text-xs font-bold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      >
+                        <option value={3}>{t("3 Months")}</option>
+                        <option value={4}>{t("4 Months")}</option>
+                        <option value={6}>{t("6 Months")}</option>
+                        <option value={9}>{t("9 Months")}</option>
+                        <option value={12}>{t("12 Months")}</option>
+                      </select>
                     </div>
                   </div>
 
@@ -2925,7 +3190,7 @@ export default function App() {
                         {t("Shielded Budget Funding Pace")}
                       </span>
                       <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
-                        {targetFundedPercentage}% {t("Funded in 3 Months")}
+                        {targetFundedPercentage}% {t("Funded in Target Window")} ({targetMonths} {t("Months")})
                       </span>
                     </div>
                     <div className="w-full h-3.5 rounded-full bg-gray-100 dark:bg-zinc-800 overflow-hidden p-0.5">
@@ -2941,10 +3206,10 @@ export default function App() {
                   <div>
                     <h2 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white flex items-center gap-2">
                       <Sliders className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                      {t("Category Flexibility (Tell the math engine what to cut)")}
+                      {t("Category Flexibility (AI Suggested + Manual Override)")}
                     </h2>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                      {t("Adjust the stepped sliders below. Each notch tells the linear optimizer how aggressively it is permitted to trim flexible expenses while leaving essential bills locked.")}
+                      {t("Pre-filled using your spending analysis. Don't like a cut? Drag any slider below to customize—essential bills remain 100% locked.")}
                     </p>
                   </div>
 
@@ -2960,19 +3225,28 @@ export default function App() {
                             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-emerald-100 dark:bg-emerald-400/20 text-emerald-800 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-400/40">
                               {getFlexibilityLabel(foodFlex, t)}
                             </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFoodFlex(recommendedCuts.food);
+                                setLastEditedCategory("food");
+                              }}
+                              className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100/80 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-400/30 hover:opacity-90 cursor-pointer"
+                            >
+                              {t("AI Suggests:")} {recommendedCuts.food}%
+                            </button>
                           </div>
                           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            {t("Safe Floor: Essential Groceries")}
+                            {t("Current Spend:")} ₹{foodMonthlySpend.toLocaleString()}{t("/mo")} • {t("Safe Floor: Essential Groceries")} (₹{foodEssentialFloor.toLocaleString()})
                           </p>
                         </div>
 
-                        {/* EMPHASIZED RUPEE CUT IN BOLD */}
                         <div className="flex items-baseline gap-1.5 self-start sm:self-auto bg-white dark:bg-[#0a3622] px-3.5 py-1.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30 shadow-sm">
                           <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
                             {t("Cut:")}
                           </span>
                           <span className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
-                            ₹{(foodFlex * 95).toLocaleString()}
+                            ₹{foodMonthlyCut.toLocaleString()}
                           </span>
                           <span className="text-xs font-bold text-zinc-400 dark:text-zinc-500">
                             {t("/mo")}
@@ -2980,7 +3254,6 @@ export default function App() {
                         </div>
                       </div>
 
-                      {/* Continuous Range Slider (step=1) */}
                       <div className="pt-1">
                         <input
                           type="range"
@@ -2988,11 +3261,14 @@ export default function App() {
                           max="100"
                           step="1"
                           value={foodFlex}
-                          onChange={(e) => setFoodFlex(Number(e.target.value))}
+                          onChange={(e) => {
+                            setFoodFlex(Number(e.target.value));
+                            setPlanStrategy("custom");
+                            setLastEditedCategory("food");
+                          }}
                           className="w-full accent-emerald-600 dark:accent-emerald-400 h-2 bg-gray-200 dark:bg-zinc-800 rounded-lg cursor-pointer"
                         />
 
-                        {/* Visual Tick Marks at 0%, 25%, 50%, 75%, and 100% */}
                         <div className="flex justify-between items-start mt-2 px-1">
                           {FLEXIBILITY_STEPS.map((step) => {
                             const isSelected = foodFlex === step;
@@ -3001,7 +3277,11 @@ export default function App() {
                               <button
                                 key={step}
                                 type="button"
-                                onClick={() => setFoodFlex(step)}
+                                onClick={() => {
+                                  setFoodFlex(step);
+                                  setPlanStrategy("custom");
+                                  setLastEditedCategory("food");
+                                }}
                                 className="flex flex-col items-center group cursor-pointer focus:outline-none"
                               >
                                 <span
@@ -3049,19 +3329,28 @@ export default function App() {
                             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-emerald-100 dark:bg-emerald-400/20 text-emerald-800 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-400/40">
                               {getFlexibilityLabel(shoppingFlex, t)}
                             </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShoppingFlex(recommendedCuts.shopping);
+                                setLastEditedCategory("shopping");
+                              }}
+                              className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100/80 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-400/30 hover:opacity-90 cursor-pointer"
+                            >
+                              {t("AI Suggests:")} {recommendedCuts.shopping}%
+                            </button>
                           </div>
                           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            {t("Safe Floor: Basic Essentials")}
+                            {t("Current Spend:")} ₹{shoppingMonthlySpend.toLocaleString()}{t("/mo")} • {t("Safe Floor: Basic Essentials")} (₹{shoppingEssentialFloor.toLocaleString()})
                           </p>
                         </div>
 
-                        {/* EMPHASIZED RUPEE CUT IN BOLD */}
                         <div className="flex items-baseline gap-1.5 self-start sm:self-auto bg-white dark:bg-[#0a3622] px-3.5 py-1.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30 shadow-sm">
                           <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
                             {t("Cut:")}
                           </span>
                           <span className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
-                            ₹{(shoppingFlex * 80).toLocaleString()}
+                            ₹{shoppingMonthlyCut.toLocaleString()}
                           </span>
                           <span className="text-xs font-bold text-zinc-400 dark:text-zinc-500">
                             {t("/mo")}
@@ -3069,7 +3358,6 @@ export default function App() {
                         </div>
                       </div>
 
-                      {/* Continuous Range Slider (step=1) */}
                       <div className="pt-1">
                         <input
                           type="range"
@@ -3077,11 +3365,14 @@ export default function App() {
                           max="100"
                           step="1"
                           value={shoppingFlex}
-                          onChange={(e) => setShoppingFlex(Number(e.target.value))}
+                          onChange={(e) => {
+                            setShoppingFlex(Number(e.target.value));
+                            setPlanStrategy("custom");
+                            setLastEditedCategory("shopping");
+                          }}
                           className="w-full accent-emerald-600 dark:accent-emerald-400 h-2 bg-gray-200 dark:bg-zinc-800 rounded-lg cursor-pointer"
                         />
 
-                        {/* Visual Tick Marks at 0%, 25%, 50%, 75%, and 100% */}
                         <div className="flex justify-between items-start mt-2 px-1">
                           {FLEXIBILITY_STEPS.map((step) => {
                             const isSelected = shoppingFlex === step;
@@ -3090,7 +3381,11 @@ export default function App() {
                               <button
                                 key={step}
                                 type="button"
-                                onClick={() => setShoppingFlex(step)}
+                                onClick={() => {
+                                  setShoppingFlex(step);
+                                  setPlanStrategy("custom");
+                                  setLastEditedCategory("shopping");
+                                }}
                                 className="flex flex-col items-center group cursor-pointer focus:outline-none"
                               >
                                 <span
@@ -3138,19 +3433,28 @@ export default function App() {
                             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide bg-emerald-100 dark:bg-emerald-400/20 text-emerald-800 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-400/40">
                               {getFlexibilityLabel(travelFlex, t)}
                             </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTravelFlex(recommendedCuts.travel);
+                                setLastEditedCategory("travel");
+                              }}
+                              className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100/80 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-400/30 hover:opacity-90 cursor-pointer"
+                            >
+                              {t("AI Suggests:")} {recommendedCuts.travel}%
+                            </button>
                           </div>
                           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            {t("Safe Floor: Daily Commute")}
+                            {t("Current Spend:")} ₹{travelMonthlySpend.toLocaleString()}{t("/mo")} • {t("Safe Floor: Daily Commute")} (₹{travelEssentialFloor.toLocaleString()})
                           </p>
                         </div>
 
-                        {/* EMPHASIZED RUPEE CUT IN BOLD */}
                         <div className="flex items-baseline gap-1.5 self-start sm:self-auto bg-white dark:bg-[#0a3622] px-3.5 py-1.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30 shadow-sm">
                           <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
                             {t("Cut:")}
                           </span>
                           <span className="text-base sm:text-lg font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
-                            ₹{(travelFlex * 50).toLocaleString()}
+                            ₹{travelMonthlyCut.toLocaleString()}
                           </span>
                           <span className="text-xs font-bold text-zinc-400 dark:text-zinc-500">
                             {t("/mo")}
@@ -3158,7 +3462,6 @@ export default function App() {
                         </div>
                       </div>
 
-                      {/* Continuous Range Slider (step=1) */}
                       <div className="pt-1">
                         <input
                           type="range"
@@ -3166,11 +3469,14 @@ export default function App() {
                           max="100"
                           step="1"
                           value={travelFlex}
-                          onChange={(e) => setTravelFlex(Number(e.target.value))}
+                          onChange={(e) => {
+                            setTravelFlex(Number(e.target.value));
+                            setPlanStrategy("custom");
+                            setLastEditedCategory("travel");
+                          }}
                           className="w-full accent-emerald-600 dark:accent-emerald-400 h-2 bg-gray-200 dark:bg-zinc-800 rounded-lg cursor-pointer"
                         />
 
-                        {/* Visual Tick Marks at 0%, 25%, 50%, 75%, and 100% */}
                         <div className="flex justify-between items-start mt-2 px-1">
                           {FLEXIBILITY_STEPS.map((step) => {
                             const isSelected = travelFlex === step;
@@ -3179,7 +3485,11 @@ export default function App() {
                               <button
                                 key={step}
                                 type="button"
-                                onClick={() => setTravelFlex(step)}
+                                onClick={() => {
+                                  setTravelFlex(step);
+                                  setPlanStrategy("custom");
+                                  setLastEditedCategory("travel");
+                                }}
                                 className="flex flex-col items-center group cursor-pointer focus:outline-none"
                               >
                                 <span
@@ -3237,7 +3547,7 @@ export default function App() {
                         +₹{monthlyFreedCashflow.toLocaleString()} {t("/mo")}
                       </div>
                       <p className="text-xs text-emerald-900/80 dark:text-emerald-300 mt-1">
-                        {t("Re-allocated straight into your laptop goal fund.")}
+                        {t("Baseline Surplus + Trims")}: ₹{totalMonthlyGoalContribution.toLocaleString()}{t("/mo")}
                       </p>
                     </div>
 
@@ -3246,10 +3556,10 @@ export default function App() {
                         {t("Estimated Purchase Timeline")}
                       </span>
                       <div className="text-2xl font-extrabold text-zinc-900 dark:text-white mt-1">
-                        {(targetAmount / Math.max(1, monthlyFreedCashflow + 14000)).toFixed(1)} {t("Months")}
+                        {estimatedMonthsToGoal} {t("Months")}
                       </div>
                       <p className="text-xs text-zinc-500 mt-0.5">
-                        {t("2.5 months faster than default unmanaged savings pace.")}
+                        {monthsSavedVsDefault} {t("months faster than unmanaged savings pace.")}
                       </p>
                     </div>
 
@@ -3278,7 +3588,7 @@ export default function App() {
                           headers: { "Content-Type": "application/json", "X-Session-ID": sid },
                           body: JSON.stringify({
                             id: "lp_plan_1",
-                            goal: "Buy a ₹90,000 Laptop",
+                            goal: goalName,
                             deadline: "2026-12-31",
                             required_balance: targetAmount,
                             band: {
@@ -3289,7 +3599,7 @@ export default function App() {
                             category_ceilings: {
                               dining: foodFlex,
                               shopping: shoppingFlex,
-                              entertainment: entertainmentFlex,
+                              entertainment: travelFlex,
                             },
                             max_risk: 0.1,
                             priority: "High",

@@ -4653,12 +4653,30 @@ export default function App() {
               <div
                 onClick={() => navigate("/login")}
                 className="flex items-center gap-2 pl-1 cursor-pointer group"
-                title="Switch Account / View Login Screen"
+                title={
+                  typeof window !== "undefined"
+                    ? `${localStorage.getItem("user_name") || localStorage.getItem("user_email") || localStorage.getItem("user_phone") || "Account"} — Switch Account`
+                    : "Switch Account / View Login Screen"
+                }
               >
                 <div className="relative">
                   <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 p-[2px] shadow-sm group-hover:scale-105 transition-transform duration-200">
                     <div className="w-full h-full rounded-[14px] bg-white dark:bg-zinc-900 flex items-center justify-center font-bold text-sm text-emerald-800 dark:text-emerald-400">
-                      MR
+                      {(() => {
+                        if (typeof window === "undefined") return "SS";
+                        const name = (localStorage.getItem("user_name") || "").trim();
+                        if (name) {
+                          const parts = name.split(/\s+/);
+                          return parts.length > 1
+                            ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+                            : name.slice(0, 2).toUpperCase();
+                        }
+                        const mail = (localStorage.getItem("user_email") || "").trim();
+                        if (mail) return mail.slice(0, 2).toUpperCase();
+                        const phone = (localStorage.getItem("user_phone") || "").replace(/\D/g, "");
+                        if (phone) return phone.slice(-2);
+                        return "SS";
+                      })()}
                     </div>
                   </div>
                   <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-zinc-900"></span>
@@ -4670,6 +4688,8 @@ export default function App() {
                   await supabase?.auth.signOut();
                   localStorage.removeItem("token");
                   localStorage.removeItem("user_email");
+                  localStorage.removeItem("user_phone");
+                  localStorage.removeItem("user_name");
                   localStorage.removeItem("spendshield-session-id");
                   navigate("/login");
                 }}

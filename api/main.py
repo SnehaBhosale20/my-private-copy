@@ -704,6 +704,37 @@ def get_dashboard_data(
         },
     ]
 
+    cat_labels = {
+        "hi": {
+            "Personal Shopping": "व्यक्तिगत खरीदारी",
+            "Food & Dining": "भोजन और डाइनिंग",
+            "Festivals & Gifts": "त्योहार और उपहार",
+            "Bills & Utilities": "बिल और उपयोगिताएं",
+            "Transit & Travel": "यातायात और यात्रा",
+            "Entertainment": "मनोरंजन",
+            "Debt Payment": "ऋण भुगतान",
+            "Housing": "आवास",
+            "Utilities": "उपयोगिताएं",
+            "Subscriptions": "सदस्यता",
+            "Insurance": "बीमा",
+        },
+        "mr": {
+            "Personal Shopping": "वैयक्तिक खरेदी",
+            "Food & Dining": "जेवण आणि डायनिंग",
+            "Festivals & Gifts": "सण आणि भेटवस्तू",
+            "Bills & Utilities": "बिले आणि उपयुक्तता",
+            "Transit & Travel": "वाहतूक आणि प्रवास",
+            "Entertainment": "मनोरंजन",
+            "Debt Payment": "कर्ज परतफेड",
+            "Housing": "निवास",
+            "Utilities": "उपयुक्तता",
+            "Subscriptions": "सदस्यता",
+            "Insurance": "विमा",
+        },
+    }
+    norm_lang = (lang or "en").strip().lower()[:2]
+    lang_map = cat_labels.get(norm_lang, {})
+
     # Filter bills according to the requested horizon window
     upcoming_bills = [
         {
@@ -711,7 +742,7 @@ def get_dashboard_data(
             "name": b["name"],
             "amount": float(b["amount"]),
             "date": b["date"],
-            "category": b["category"],
+            "category": lang_map.get(b["category"], b["category"]),
             "account": b.get("account", "HDFC Salary A/c"),
         }
         for b in base_bills
@@ -731,7 +762,7 @@ def get_dashboard_data(
     spending_categories = [
         {
             "id": cat["id"],
-            "name": cat["name"],
+            "name": lang_map.get(cat["name"], cat["name"]),
             "amount": float(round(cat["base_amount"] * scale_factor)),
             "colorLight": cat["colorLight"],
             "colorDark": cat["colorDark"],
@@ -1056,17 +1087,20 @@ def get_evidence_pack():
 @app.post("/api/chat")
 def chat_with_engine(
     body: dict[str, Any] = Body(default_factory=dict),
+    lang: str = Query(default="en"),
+    accept_language: str | None = Header(default=None),
     session_id: str | None = Query(default=None),
     x_session_id: str | None = Header(default=None),
 ):
     """Verified-agent endpoint: receives query, calls engine/tools, verifies claims deterministically."""
     effective_session_id = _engine_session_id(session_id, x_session_id)
+    effective_lang = body.get("lang") or body.get("language") or lang or accept_language or "en"
     query = body.get("query") or body.get("message")
     if query:
         df = _run_pipeline(effective_session_id)
         from src.agent.chat import handle_chat
         from api.schemas import AgentChatRequest
-        res = handle_chat(AgentChatRequest(query=query), df)
+        res = handle_chat(AgentChatRequest(query=query), df, lang=effective_lang)
         return res.model_dump(mode="json")
     analysis = app.state.engine.analyze(_user_data(effective_session_id))
     return {"analysis": analysis, "verified_claims": True}
@@ -1452,14 +1486,17 @@ def post_transaction(request: LiveTransactionRequest):
 @app.post("/agent/chat", response_model=AgentChatResponse)
 def agent_chat(
     request: AgentChatRequest,
+    lang: str = Query(default="en"),
+    accept_language: str | None = Header(default=None),
     session_id: str | None = Query(default=None),
     x_session_id: str | None = Header(default=None),
 ):
     effective_session_id = _engine_session_id(session_id, x_session_id)
+    effective_lang = lang or accept_language or "en"
     df = _run_pipeline(effective_session_id)
     try:
         from src.agent.chat import handle_chat
-        return handle_chat(request, df)
+        return handle_chat(request, df, lang=effective_lang)
     except ImportError as e:
         print(f"ImportError in agent_chat: {e}")
         return AgentChatResponse(

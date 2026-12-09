@@ -224,44 +224,131 @@ def _resolve_session_id(
     return session_id.strip()
 
 
-def _transaction_from_csv_row(row: dict[str, str | None], row_number: int, session_id: str) -> Transaction:
-    """Convert CSV text deliberately before strict Pydantic validation."""
-    try:
-        raw_amount = str(row.get("amount") or "").replace(",", "").replace("₹", "").strip()
-        amount = abs(float(raw_amount))
-        raw_balance = str(row.get("balance") or "0").replace(",", "").replace("₹", "").strip()
-        balance = float(raw_balance) if raw_balance else 0.0
-    except ValueError as exc:
-        raise ValueError("amount and balance must be valid numbers") from exc
+def _normalize_statement_date(raw_val: Any) -> str:
+    """Convert common bank statement date formats into ISO YYYY-MM-DD."""
+    if raw_val is None:
+        raise ValueError("Missing transaction date")
+    if isinstance(raw_val, datetime.datetime):
+        return raw_val.date().isoformat()
+    if isinstance(raw_val, datetime.date):
+        return raw_val.isoformat()
 
-    narration = (
+    text = str(raw_val).strip()
+    if not text or text.lower() in ("nan", "nat", "none", "null"):
+        raise ValueError("Missing transaction date")
+
+    # Strip time portion if present (e.g. 2026-10-10 14:22:00 or 2026-10-10T00:00:00Z)
+    if "T" in text:
+        text = text.split("T", 1)[0].strip()
+    elif " " in text and any(ch in text.split(" ", 1)[1] for ch in (":", "AM", "PM", "am", "pm")):
+        text = text.split(" ", 1)[0].strip()
+
+    for fmt in (
+        "%Y-%m-%d",
+        "%Y/%m/%d",
+        "%d-%m-%Y",
+        "%d/%m/%Y",
+        "%d.%m.%Y",
+        "%d-%m-%y",
+        "%d/%m/%y",
+        "%d %b %Y",
+        "%d-%b-%Y",
+        "%d %B %Y",
+        "%b %d, %Y",
+        "%B %d, %Y",
+        "%m/%d/%Y",
+    ):
+        try:
+            return datetime.datetime.strptime(text, fmt).date().isoformat()
+        except ValueError:
+            continue
+
+    parsed = pd.to_datetime(text, dayfirst=True, errors="coerce")
+    if pd.notna(parsed):
+        return parsed.date().isoformat()
+
+    raise ValueError(f"Unrecognized date format: {text}")
+
+
+def _parse_money(raw_val: Any) -> float | None:
+    if raw_val is None:
+        return None
+    if isinstance(raw_val, (int, float)):
+        if pd.isna(raw_val):
+            return None
+        return float(raw_val)
+    cleaned = (
+        str(raw_val)
+        .replace(",", "")
+        .replace("₹", "")
+        .replace("INR", "")
+        .replace("Rs.", "")
+        .replace("Rs", "")
+        .strip()
+    )
+    if not cleaned or cleaned.lower() in ("-", "--", "nan", "none", "null", "na"):
+        return None
+    is_paren_neg = cleaned.startswith("(") and cleaned.endswith(")")
+    cleaned = cleaned.strip("()")
+    val = float(cleaned)
+    return -abs(val) if is_paren_neg else val
+
+
+def _transaction_from_csv_row(row: dict[str, Any], row_number: int, session_id: str) -> Transaction:
+    """Convert CSV/JSON/XLSX/PDF statement row into a validated Transaction."""
+    iso_date = _normalize_statement_date(row.get("date"))
+
+    narration = str(
         row.get("narration")
         or row.get("description")
         or row.get("particulars")
         or row.get("details")
         or f"Transaction {row_number}"
     ).strip()
+    if not narration or narration.lower() in ("nan", "none"):
+        narration = f"Transaction {row_number}"
 
-    raw_type = (row.get("type") or "").strip().lower()
-    if raw_type in ("dr", "debit", "withdrawal", "payment", "expense"):
+    debit_val = _parse_money(row.get("debit"))
+    credit_val = _parse_money(row.get("credit"))
+    amount_val = _parse_money(row.get("amount"))
+    raw_type = str(row.get("type") or "").strip().lower()
+
+    if debit_val is not None and abs(debit_val) > 0:
+        amount = abs(debit_val)
         txn_type = TransactionType.debit
-    elif raw_type in ("cr", "credit", "deposit", "income", "refund"):
+    elif credit_val is not None and abs(credit_val) > 0:
+        amount = abs(credit_val)
         txn_type = TransactionType.credit
+    elif amount_val is not None and abs(amount_val) > 0:
+        amount = abs(amount_val)
+        if raw_type in ("cr", "credit", "deposit", "income", "refund", "inflow"):
+            txn_type = TransactionType.credit
+        elif raw_type in ("dr", "debit", "withdrawal", "payment", "expense", "outflow"):
+            txn_type = TransactionType.debit
+        elif amount_val < 0:
+            txn_type = TransactionType.debit
+        elif any(k in narration.lower() for k in ("salary", "credit", "deposit", "refund", "interest", "cashback")):
+            txn_type = TransactionType.credit
+        else:
+            txn_type = TransactionType.debit
     else:
-        txn_type = TransactionType.debit
+        raise ValueError("Transaction amount must be greater than 0")
 
-    raw_priority = (row.get("priority") or "Low").strip().capitalize()
+    balance_val = _parse_money(row.get("balance"))
+    balance = balance_val if balance_val is not None else 0.0
+
+    raw_priority = str(row.get("priority") or "Low").strip().capitalize()
     if raw_priority not in ("Critical", "High", "Medium", "Low"):
         raw_priority = "Low"
 
     return Transaction.model_validate(
         {
-            "id": row.get("id") or f"{session_id}-{row_number}",
-            "date": (row.get("date") or "").strip(),
+            "id": str(row.get("id") or f"{session_id}-{row_number}"),
+            "date": iso_date,
             "narration": narration,
             "amount": amount,
             "type": txn_type,
-            "category": (row.get("category") or "uncategorised").strip(),
+            "category": str(row.get("category") or "uncategorised").strip() or "uncategorised",
             "category_confidence": float(row.get("category_confidence") or 0.0),
             "priority": Priority(raw_priority),
             "balance": balance,
@@ -273,19 +360,139 @@ HEADER_ALIASES = {
     "description": "narration",
     "particulars": "narration",
     "details": "narration",
+    "transaction_details": "narration",
+    "transaction details": "narration",
     "remarks": "narration",
     "memo": "narration",
     "merchant": "narration",
     "transaction": "narration",
+    "narration": "narration",
     "txn_date": "date",
+    "txn date": "date",
     "transaction_date": "date",
+    "transaction date": "date",
+    "value_date": "date",
+    "value date": "date",
+    "posting_date": "date",
+    "date": "date",
     "amt": "amount",
     "txn_amount": "amount",
+    "txn amount": "amount",
     "transaction_amount": "amount",
+    "transaction amount": "amount",
+    "amount": "amount",
+    "amount (inr)": "amount",
+    "debit": "debit",
+    "debit_amount": "debit",
+    "debit amount": "debit",
+    "withdrawal": "debit",
+    "withdrawal_amt": "debit",
+    "withdrawal amt": "debit",
+    "withdrawal amt.": "debit",
+    "dr": "debit",
+    "credit": "credit",
+    "credit_amount": "credit",
+    "credit amount": "credit",
+    "deposit": "credit",
+    "deposit_amt": "credit",
+    "deposit amt": "credit",
+    "deposit amt.": "credit",
+    "cr": "credit",
     "transaction_type": "type",
+    "transaction type": "type",
     "txn_type": "type",
     "cr_dr": "type",
+    "cr/dr": "type",
+    "dr/cr": "type",
+    "type": "type",
+    "closing_balance": "balance",
+    "closing balance": "balance",
+    "available_balance": "balance",
+    "balance": "balance",
 }
+
+
+def _normalize_row_keys(raw_row: dict[str, Any]) -> dict[str, Any]:
+    normalized: dict[str, Any] = {}
+    for k, v in raw_row.items():
+        if k is None:
+            continue
+        clean_key = " ".join(str(k).strip().lower().split())
+        mapped_key = HEADER_ALIASES.get(clean_key, clean_key.replace(" ", "_"))
+        if mapped_key not in normalized or normalized[mapped_key] in (None, ""):
+            normalized[mapped_key] = v
+    return normalized
+
+
+def _extract_rows_from_pdf(raw_bytes: bytes) -> list[dict[str, Any]]:
+    """Extract transaction rows from a PDF bank statement using pypdf/pdfplumber or text regex."""
+    import re
+
+    text_chunks: list[str] = []
+    try:
+        import pdfplumber  # type: ignore
+
+        with pdfplumber.open(io.BytesIO(raw_bytes)) as pdf:
+            for page in pdf.pages:
+                tables = page.extract_tables() or []
+                for table in tables:
+                    if len(table) >= 2:
+                        headers = [str(h or "").strip() for h in table[0]]
+                        for r in table[1:]:
+                            if any(cell for cell in r):
+                                row_dict = {
+                                    headers[i] if i < len(headers) and headers[i] else f"col_{i}": r[i]
+                                    for i in range(len(r))
+                                }
+                                norm = _normalize_row_keys(row_dict)
+                                if "date" in norm and any(k in norm for k in ("amount", "debit", "credit")):
+                                    text_chunks.append(json.dumps(norm, default=str))
+                page_txt = page.extract_text() or ""
+                if page_txt:
+                    text_chunks.append(page_txt)
+    except Exception:
+        try:
+            from pypdf import PdfReader  # type: ignore
+
+            reader = PdfReader(io.BytesIO(raw_bytes))
+            for page in reader.pages:
+                text_chunks.append(page.extract_text() or "")
+        except Exception:
+            text_chunks.append(raw_bytes.decode("latin-1", errors="ignore"))
+
+    extracted: list[dict[str, Any]] = []
+    date_pattern = re.compile(
+        r"(\d{4}[-/]\d{2}[-/]\d{2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{2,4})"
+    )
+    amount_pattern = re.compile(r"(?:₹|INR|Rs\.?)?\s*([+-]?\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?)")
+
+    for chunk in text_chunks:
+        if chunk.startswith("{"):
+            try:
+                extracted.append(json.loads(chunk))
+                continue
+            except Exception:
+                pass
+        for line in chunk.splitlines():
+            m_date = date_pattern.search(line)
+            if not m_date:
+                continue
+            rest = line[m_date.end():].strip()
+            nums = amount_pattern.findall(rest)
+            if not nums:
+                continue
+            amt_str = nums[0]
+            narration = amount_pattern.sub("", rest).strip(" -|:\t") or "Statement Entry"
+            txn_type = "credit" if re.search(r"\b(cr|credit|salary|deposit|refund)\b", line, re.I) else "debit"
+            extracted.append(
+                {
+                    "date": m_date.group(1),
+                    "narration": narration[:120],
+                    "amount": amt_str,
+                    "type": txn_type,
+                }
+            )
+    return extracted
 
 
 @app.post("/api/upload")
@@ -295,76 +502,128 @@ async def upload_statement(
     session_id: str | None = Form(default=None),
     x_session_id: str | None = Header(default=None),
 ):
-    """Validate a statement CSV, persist valid rows, and report row-level errors."""
+    """Validate a statement (CSV, JSON, XLSX, PDF), persist valid rows, and return parsed summary."""
     effective_session_id = _resolve_session_id(request, session_id, x_session_id)
-    if not file.filename or not file.filename.lower().endswith((".csv", ".json")):
-        raise HTTPException(status_code=415, detail="Upload a CSV or JSON statement")
+    filename = (file.filename or "").lower()
+    if not filename.endswith((".csv", ".json", ".xlsx", ".xls", ".pdf")):
+        raise HTTPException(
+            status_code=415,
+            detail="Unsupported file format. Upload a .CSV, .JSON, .XLSX, or .PDF statement.",
+        )
 
-    try:
-        content = (await file.read()).decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise HTTPException(status_code=400, detail="CSV must be UTF-8 encoded") from exc
+    raw_bytes = await file.read()
+    input_rows: list[dict[str, Any]] = []
 
-    required_headers = {"date", "narration", "amount", "type"}
-    if file.filename.lower().endswith(".json"):
+    if filename.endswith(".json"):
+        text = None
+        for enc in ("utf-8-sig", "cp1252", "latin-1"):
+            try:
+                text = raw_bytes.decode(enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        if text is None:
+            raise HTTPException(status_code=400, detail="JSON file could not be decoded.")
         try:
-            parsed_rows = json.loads(content)
+            parsed_json = json.loads(text)
         except json.JSONDecodeError as exc:
-            raise HTTPException(status_code=400, detail="JSON statement is invalid") from exc
-        if not isinstance(parsed_rows, list) or not all(isinstance(row, dict) for row in parsed_rows):
-            raise HTTPException(status_code=422, detail="JSON statement must be an array of transaction objects")
-        input_rows = []
-        for raw_row in parsed_rows:
-            normalized_row = {
-                HEADER_ALIASES.get(k.strip().lower(), k.strip().lower()): v
-                for k, v in raw_row.items()
-                if k is not None
-            }
-            input_rows.append(normalized_row)
-    else:
-        reader = csv.DictReader(io.StringIO(content))
-        raw_fieldnames = reader.fieldnames or []
-        normalized_fieldnames = {HEADER_ALIASES.get(f.strip().lower(), f.strip().lower()) for f in raw_fieldnames}
-        missing_headers = sorted(required_headers - normalized_fieldnames)
-        if missing_headers:
+            raise HTTPException(status_code=400, detail="JSON statement is invalid.") from exc
+
+        if isinstance(parsed_json, dict):
+            for wrapper_key in ("transactions", "data", "records", "statement", "entries", "rows", "items"):
+                if isinstance(parsed_json.get(wrapper_key), list):
+                    parsed_json = parsed_json[wrapper_key]
+                    break
+            else:
+                parsed_json = [parsed_json]
+
+        if not isinstance(parsed_json, list) or not all(isinstance(row, dict) for row in parsed_json):
+            raise HTTPException(status_code=422, detail="JSON statement must contain transaction objects.")
+
+        input_rows = [_normalize_row_keys(r) for r in parsed_json]
+
+    elif filename.endswith((".xlsx", ".xls")):
+        try:
+            df_excel = pd.read_excel(io.BytesIO(raw_bytes))
+            df_excel = df_excel.dropna(how="all")
+            input_rows = [_normalize_row_keys(r) for r in df_excel.to_dict(orient="records")]
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Could not read Excel statement: {exc}") from exc
+
+    elif filename.endswith(".pdf"):
+        input_rows = _extract_rows_from_pdf(raw_bytes)
+        if not input_rows:
             raise HTTPException(
                 status_code=422,
-                detail={"message": "CSV is missing required headers", "missing_headers": missing_headers},
+                detail="No transaction rows could be extracted from this PDF. Try uploading a CSV, JSON, or Excel export.",
             )
-        input_rows = []
-        for raw_row in reader:
-            normalized_row = {
-                HEADER_ALIASES.get(k.strip().lower(), k.strip().lower()): v
-                for k, v in raw_row.items()
-                if k is not None
-            }
-            input_rows.append(normalized_row)
+
+    else:
+        content = None
+        for enc in ("utf-8-sig", "cp1252", "latin-1"):
+            try:
+                content = raw_bytes.decode(enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        if content is None:
+            raise HTTPException(status_code=400, detail="CSV could not be decoded.")
+
+        reader = csv.DictReader(io.StringIO(content))
+        raw_fieldnames = reader.fieldnames or []
+        normalized_fieldnames = {
+            HEADER_ALIASES.get(" ".join(f.strip().lower().split()), " ".join(f.strip().lower().split()))
+            for f in raw_fieldnames
+            if f
+        }
+        has_date = "date" in normalized_fieldnames
+        has_amount = bool(normalized_fieldnames & {"amount", "debit", "credit"})
+        if not has_date or not has_amount:
+            missing = []
+            if not has_date:
+                missing.append("date")
+            if not has_amount:
+                missing.append("amount (or debit/credit)")
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "message": f"Statement is missing required columns: {', '.join(missing)}",
+                    "missing_headers": missing,
+                },
+            )
+        input_rows = [_normalize_row_keys(r) for r in reader if any(v for v in r.values())]
 
     accepted: list[dict] = []
     bad_rows: list[dict] = []
     for row_number, row in enumerate(input_rows, start=2):
         try:
             transaction = _transaction_from_csv_row(row, row_number, effective_session_id)
-            transaction_json = transaction.model_dump(mode="json")
-            accepted.append(transaction_json)
+            accepted.append(transaction.model_dump(mode="json"))
         except Exception as exc:
             errors = exc.errors() if hasattr(exc, "errors") else [{"message": str(exc)}]
             bad_rows.append({"row": row_number, "raw": row, "errors": errors})
 
+    if not accepted:
+        first_err = bad_rows[0]["errors"][0]["message"] if bad_rows else "No valid rows found in file."
+        raise HTTPException(
+            status_code=422,
+            detail=f"Could not parse transactions from {file.filename}: {first_err}",
+        )
+
+    clear_user_data(effective_session_id)
     store_transactions(effective_session_id, accepted)
-    engine_result = app.state.engine.ingest(accepted, file.filename)
-    # Preserve user-specific validation results when there are input errors;
-    # otherwise return the contract fixture/engine result verbatim.
-    if bad_rows:
-        engine_result = {
-            "accepted": accepted,
-            "rejected": [
-                {"row": bad_row["row"], "reasons": [str(error) for error in bad_row["errors"]]}
-                for bad_row in bad_rows
-            ],
-            "preview": accepted[:10],
-        }
-    return engine_result
+
+    return {
+        "status": "ok",
+        "filename": file.filename,
+        "rowCount": len(accepted),
+        "accepted": accepted,
+        "rejected": [
+            {"row": bad_row["row"], "reasons": [str(error) for error in bad_row["errors"]]}
+            for bad_row in bad_rows
+        ],
+        "preview": accepted[:10],
+    }
 
 
 @app.delete("/api/user-data")
@@ -1525,4 +1784,4 @@ def get_calibration(
         "alignment_tags": tags,
         "sources": sources,
         "mandatory_disclosure": "Data models are calibrated against RBI Financial Stability Report (June 2026) and National Health Accounts (2021-22) baselines to ensure realistic stress-testing parameters."
-    }
+    }

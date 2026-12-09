@@ -105,10 +105,17 @@ export default function Onboarding() {
 
   const validateAndSetFile = (selectedFile) => {
     const ext = selectedFile.name.toLowerCase();
-    if (ext.endsWith(".csv") || ext.endsWith(".json")) {
+    if (
+      ext.endsWith(".csv") ||
+      ext.endsWith(".json") ||
+      ext.endsWith(".xlsx") ||
+      ext.endsWith(".xls") ||
+      ext.endsWith(".pdf")
+    ) {
       setFile(selectedFile);
+      setUploadError("");
     } else {
-      setUploadError(t("Invalid format. Please upload a .CSV or .JSON statement."));
+      setUploadError(t("Invalid format. Please upload a .CSV, .JSON, .XLSX, or .PDF statement."));
     }
   };
 
@@ -125,23 +132,23 @@ export default function Onboarding() {
   // ---------------------------------------------------------------------------
   // DATA PROCESSING HANDLERS
   // ---------------------------------------------------------------------------
-  // Left Column: Process uploaded user file (simulates 1.5s then routes to /dashboard)
-  const handleUpload = async (e) => {
-    e?.preventDefault();
-    if (!file) return;
+  // Left Column: Route to /dashboard once VaultUpload ingests the statement
+  const handleUpload = async (payload) => {
+    payload?.preventDefault?.();
+    const resolvedName =
+      payload?.fileName || payload?.filename || file?.name || "custom_statement.csv";
 
     setIsProcessing(true);
     setUploadError("");
 
     try {
       localStorage.setItem("spendshield_data_source", "user_uploaded");
-      localStorage.setItem("spendshield_uploaded_file", file.name);
+      localStorage.setItem("spendshield_uploaded_file", resolvedName);
 
-      // Simulate parsing, categorisation, and synthetic twin calibration
       setTimeout(() => {
         setIsProcessing(false);
         navigate("/dashboard");
-      }, 1500);
+      }, 600);
     } catch (err) {
       setIsProcessing(false);
       setUploadError(t("Failed to process statement. Please try again."));

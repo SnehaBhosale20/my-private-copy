@@ -2,9 +2,7 @@
 import React, { useState, useRef } from "react";
 import { motion } from "framer-motion";
 import {
-  UploadCloud,
   FileText,
-  CheckCircle2,
   AlertCircle,
   X,
   Shield,
@@ -12,10 +10,10 @@ import {
   Eye,
   ArrowUp,
   Loader2,
-  Database,
   Sparkles,
 } from "lucide-react";
 import { useSettings } from "../context/SettingsContext";
+import { R1_BASE } from "../api";
 
 export default function VaultUpload({
   onFileSelected = null,
@@ -40,17 +38,31 @@ export default function VaultUpload({
   const activeFile = selectedFile || internalFile;
   const activeError = uploadError || internalError;
 
+  const formatApiError = (errJson, status) => {
+    const detail = errJson?.detail;
+    if (!detail) return `Upload failed (${status})`;
+    if (typeof detail === "string") return detail;
+    if (typeof detail?.message === "string") return detail.message;
+    if (Array.isArray(detail) && detail[0]?.msg) return detail[0].msg;
+    return JSON.stringify(detail);
+  };
+
   const executeUpload = async (file) => {
     if (!file) return;
     setIsSyncing(true);
     setInternalError("");
+    setFeedback(`Processing ${file.name}...`);
+
     try {
-      const sessionId = typeof window !== "undefined" ? window.localStorage.getItem("spendshield-session-id") || "demo" : "demo";
+      const sessionId =
+        typeof window !== "undefined"
+          ? window.localStorage.getItem("spendshield-session-id") || "demo"
+          : "demo";
       const formData = new FormData();
       formData.append("file", file);
       formData.append("session_id", sessionId);
 
-      const res = await fetch("/api/upload", {
+      const res = await fetch(`${R1_BASE}/upload`, {
         method: "POST",
         headers: {
           "X-Session-ID": sessionId,
@@ -60,17 +72,25 @@ export default function VaultUpload({
 
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson?.detail?.message || errJson?.detail || `Upload failed (${res.status})`);
+        throw new Error(formatApiError(errJson, res.status));
       }
 
       const data = await res.json();
       const count = data?.accepted?.length || data?.rowCount || "All";
+      if (typeof window !== "undefined") {
+        localStorage.setItem("spendshield_data_source", "user_uploaded");
+        localStorage.setItem("spendshield_uploaded_file", file.name);
+        if (Array.isArray(data?.accepted)) {
+          localStorage.setItem("spendshield_uploaded_transactions", JSON.stringify(data.accepted));
+        }
+      }
       setFeedback(`✓ Ingestion verified: ${count} transactions loaded into defensive engine!`);
       if (onUploadSuccess) {
-        onUploadSuccess(data);
+        onUploadSuccess({ ...data, fileName: file.name });
       }
     } catch (err) {
-      setInternalError(err.message || "Failed to process statement.");
+      setFeedback(null);
+      setInternalError(err?.message || "Failed to process statement.");
     } finally {
       setIsSyncing(false);
     }
@@ -80,8 +100,14 @@ export default function VaultUpload({
     if (!file) return;
     setInternalError("");
     const ext = file.name.toLowerCase();
-    if (!ext.endsWith(".csv") && !ext.endsWith(".json")) {
-      setInternalError("Invalid format. Please upload a .CSV or .JSON statement.");
+    if (
+      !ext.endsWith(".csv") &&
+      !ext.endsWith(".json") &&
+      !ext.endsWith(".xlsx") &&
+      !ext.endsWith(".xls") &&
+      !ext.endsWith(".pdf")
+    ) {
+      setInternalError("Invalid format. Please upload a .CSV, .JSON, .XLSX, or .PDF statement.");
       return;
     }
 
@@ -89,7 +115,6 @@ export default function VaultUpload({
     if (onFileSelected) {
       onFileSelected(file);
     }
-    setFeedback(`✓ Ingesting ${file.name}...`);
     await executeUpload(file);
   };
 
@@ -126,6 +151,7 @@ export default function VaultUpload({
     e?.stopPropagation();
     setInternalFile(null);
     setInternalError("");
+    setFeedback(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
     if (onClearFile) {
       onClearFile();
@@ -142,8 +168,13 @@ export default function VaultUpload({
   };
 
   const handleSelectSample = () => {
-    const sampleBlob = new Blob(["date,narration,amount,type\n2026-03-01,HDFC Salary Inflow,85000,credit"], { type: "text/csv" });
-    const sampleFile = new File([sampleBlob], "hdfc_bank_statement_2026.csv", { type: "text/csv" });
+    const sampleBlob = new Blob(
+      ["date,narration,amount,type\n2026-03-01,HDFC Salary Inflow,85000,credit"],
+      { type: "text/csv" }
+    );
+    const sampleFile = new File([sampleBlob], "hdfc_bank_statement_2026.csv", {
+      type: "text/csv",
+    });
     validateAndProcess(sampleFile);
   };
 
@@ -168,7 +199,6 @@ export default function VaultUpload({
 
       {/* 2. The 3D Card Stack (Dropzone) */}
       <div className="relative pt-3 pb-1 select-none">
-        {/* Back Card (Dark slate/gray peeking out at top) */}
         <div className="absolute top-0 left-3 right-3 h-20 rounded-2xl bg-slate-800 dark:bg-slate-900 border border-slate-700/60 shadow-md opacity-85 transform -rotate-1 flex items-start justify-between px-4 pt-2">
           <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-400">
             <Lock className="w-3 h-3 text-slate-400" />
@@ -177,7 +207,6 @@ export default function VaultUpload({
           <span className="text-[10px] font-mono text-emerald-400 font-bold">#4921</span>
         </div>
 
-        {/* Front Card (Active Dropzone with Emerald Gradient) */}
         <motion.div
           whileHover={{ y: -2 }}
           onDragOver={handleDragOver}
@@ -190,12 +219,9 @@ export default function VaultUpload({
               : "border-emerald-600/40 hover:border-emerald-400/60"
           }`}
         >
-          {/* Subtle radial sheen on card */}
           <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-white/10 blur-xl pointer-events-none" />
 
-          {/* Top row: Gold EMV chip + DATA VAULT shield */}
           <div className="flex items-center justify-between mb-3">
-            {/* Gold EMV chip */}
             <div className="w-8 h-6 rounded-md bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 border border-amber-200/90 shadow-xs relative overflow-hidden flex items-center justify-center">
               <div className="w-full h-[1px] bg-amber-700/40 absolute top-1.5" />
               <div className="w-full h-[1px] bg-amber-700/40 absolute bottom-1.5" />
@@ -204,28 +230,25 @@ export default function VaultUpload({
               <div className="w-2 h-1.5 rounded-xs border border-amber-700/50 bg-amber-200/70" />
             </div>
 
-            {/* DATA VAULT */}
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/70 border border-emerald-400/30 text-[10px] font-bold text-emerald-200 tracking-wider">
               <Shield className="w-3 h-3 text-emerald-400" />
               <span>{t("DATA VAULT")}</span>
             </div>
           </div>
 
-          {/* Middle row: Monospace DRAG & DROP FILES HERE */}
           <div className="my-3 sm:my-3.5 text-center py-1">
             <p className="font-mono font-bold text-white text-xs sm:text-sm tracking-widest drop-shadow-sm">
               {t("DRAG & DROP FILES HERE")}
             </p>
           </div>
 
-          {/* Bottom row: SUPPORTED FORMATS & STATUS */}
           <div className="flex items-end justify-between pt-1 border-t border-emerald-600/30">
             <div>
               <span className="text-[9px] uppercase tracking-wider text-emerald-200/70 font-semibold block">
                 {t("SUPPORTED FORMATS")}
               </span>
               <span className="text-xs font-bold text-white tracking-wide">
-                CSV, JSON
+                CSV, JSON, XLSX, PDF
               </span>
             </div>
             <div className="text-right">
@@ -234,7 +257,7 @@ export default function VaultUpload({
               </span>
               <span className="text-xs font-bold text-emerald-300 tracking-wide flex items-center justify-end gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                {activeFile ? t("Ready") : t("READY")}
+                {isSyncing ? t("Processing...") : activeFile ? t("Ready") : t("READY")}
               </span>
             </div>
           </div>
@@ -273,35 +296,32 @@ export default function VaultUpload({
 
       {/* Error Alert */}
       {activeError && (
-        <div className="mt-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/40 flex items-center gap-2 text-xs text-rose-700 dark:text-rose-300">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
-          <span>{activeError}</span>
+        <div className="mt-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/40 flex items-start gap-2 text-xs text-rose-700 dark:text-rose-300">
+          <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" />
+          <span className="break-words">{activeError}</span>
         </div>
       )}
 
       {/* 3. Footer & Action Buttons */}
       <div className="mt-3">
-        {/* Light gray pill container */}
         <div className="bg-slate-50 dark:bg-[#072418] border border-slate-100 dark:border-emerald-800/30 rounded-xl px-4 py-2 flex items-center justify-between text-xs mb-3">
           <span className="font-medium text-slate-600 dark:text-zinc-300">
             {t("Target Analysis Engine")}
           </span>
           <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono flex items-center gap-1">
-            {t("Ready ••")}
+            {isSyncing ? t("Processing...") : t("Ready ••")}
           </span>
         </div>
 
-        {/* Buttons: Side-by-side action buttons */}
         <div className="grid grid-cols-2 gap-2.5">
-          {/* Primary Button */}
-          {activeFile && onUploadSuccess ? (
+          {activeFile ? (
             <button
               type="button"
-              onClick={() => onUploadSuccess(activeFile)}
-              disabled={isProcessing}
+              onClick={() => executeUpload(activeFile)}
+              disabled={isProcessing || isSyncing}
               className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm py-2.5 px-3 sm:px-4 rounded-full flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer disabled:opacity-50"
             >
-              {isProcessing ? (
+              {isProcessing || isSyncing ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   <span>{t("Processing...") || "Processing..."}</span>
@@ -324,7 +344,6 @@ export default function VaultUpload({
             </button>
           )}
 
-          {/* Secondary Button */}
           {showSyncLimits ? (
             <button
               type="button"
@@ -339,18 +358,17 @@ export default function VaultUpload({
             <button
               type="button"
               onClick={handleSelectSample}
-              className="bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-bold text-xs py-2.5 px-3 rounded-full transition-all text-center"
+              className="bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-bold text-xs py-2.5 px-3 rounded-full transition-all text-center cursor-pointer"
             >
               {t("Sample Data")}
             </button>
           )}
         </div>
 
-        {/* Hidden file input */}
         <input
           type="file"
           ref={fileInputRef}
-          accept=".csv,.json,.xlsx"
+          accept=".csv,.json,.xlsx,.xls,.pdf"
           className="hidden"
           onChange={handleFileInput}
         />

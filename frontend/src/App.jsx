@@ -2267,7 +2267,10 @@ export default function App() {
 
     try {
       const sessionId = typeof window !== "undefined" ? window.localStorage.getItem("spendshield-session-id") || "demo" : "demo";
-      const res = await fetch(`/api/chat?lang=${encodeURIComponent(currentLanguage)}&session_id=${encodeURIComponent(sessionId)}`, {
+      const apiBase = import.meta.env.DEV
+        ? "http://127.0.0.1:8000/api"
+        : "https://spendshield-tj9v.onrender.com/api";
+      const res = await fetch(`${apiBase}/chat?lang=${encodeURIComponent(currentLanguage)}&session_id=${encodeURIComponent(sessionId)}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -2296,24 +2299,16 @@ export default function App() {
       console.warn("API Chat fallback active:", err);
     }
 
-    // Deterministic fallback if server offline
-    let replyText = "";
-    if (
-      query.toLowerCase().includes("laptop") ||
-      query.toLowerCase().includes("80k") ||
-      query.toLowerCase().includes("90k")
-    ) {
-      replyText =
-        "Based on your verified safe liquidity (₹1,42,850) and locked obligations (₹8,200), an outright purchase of ₹80,000 to ₹90,000 will temporarily drop your emergency runway from 4.2 to 2.1 months. \n\n✅ Safe Recommendation: Use our Action Plan to trim ₹3,450/week in dining/shopping, or convert to a 6-month no-cost EMI at ₹13,333/mo without touching your ₹25k reserve floor.";
-    } else if (
-      query.toLowerCase().includes("savings") ||
-      query.toLowerCase().includes("dropping")
-    ) {
-      replyText =
-        "Your savings rate dropped from 22.8% to 16.4% over the last quarter. \n\n🔎 Primary Cause Identified: 'Silent Creep' in recurring bills. Your HDFC Personal Loan EMI jumped +37.5% (₹12,000 → ₹17,640/mo), and grocery takeaway spending rose by ₹3,200. Check the Bills & Subscriptions tab to challenge this hike!";
-    } else {
-      replyText = `I analyzed your accounts. Your safe-to-spend headroom today is ₹12,450, and all upcoming essential bills (₹8,200) are 100% ring-fenced. You have zero cashflow shortfall risk under current trajectories.`;
-    }
+    // Live local ledger fallback computed directly from active transactionsList & dashboardData
+    const totalIncome = transactionsList
+      .filter((tx) => Number(tx.amount) > 0)
+      .reduce((acc, tx) => acc + Number(tx.amount), 0);
+    const totalExpense = transactionsList
+      .filter((tx) => Number(tx.amount) < 0)
+      .reduce((acc, tx) => acc + Math.abs(Number(tx.amount)), 0);
+    const liquidBal = dashboardData?.liquid_balance ?? Math.max(0, totalIncome - totalExpense);
+    const lockedRes = dashboardData?.locked_reserve ?? 25000;
+    const replyText = `Based on your ${transactionsList.length} loaded transactions: total income is ₹${totalIncome.toLocaleString()}, total expenses are ₹${totalExpense.toLocaleString()}, and your safe liquid balance is ₹${liquidBal.toLocaleString()} (with ₹${lockedRes.toLocaleString()} reserve floor protected).`;
 
     setMessages((prev) => [
       ...prev,
@@ -4287,26 +4282,38 @@ export default function App() {
                   </span>
                   <button
                     type="button"
+                    onClick={() => handleSendMessage(t("Summarize my income, expenses and savings"))}
+                    className="px-3 py-1.5 rounded-full bg-slate-50 dark:bg-[#061d12] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-emerald-800/40 text-xs font-medium text-slate-700 dark:text-zinc-200 transition-all flex items-center gap-1.5 shadow-2xs hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300"
+                  >
+                    {t("Income, expenses & savings summary")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSendMessage(t("Where did I spend the most?"))}
+                    className="px-3 py-1.5 rounded-full bg-slate-50 dark:bg-[#061d12] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-emerald-800/40 text-xs font-medium text-slate-700 dark:text-zinc-200 transition-all flex items-center gap-1.5 shadow-2xs hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300"
+                  >
+                    {t("Where did I spend the most?")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSendMessage(t("How much can I invest in a monthly SIP?"))}
+                    className="px-3 py-1.5 rounded-full bg-slate-50 dark:bg-[#061d12] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-emerald-800/40 text-xs font-medium text-slate-700 dark:text-zinc-200 transition-all flex items-center gap-1.5 shadow-2xs hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300"
+                  >
+                    {t("How much can I invest in SIP?")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSendMessage(t("How big should my emergency fund be?"))}
+                    className="px-3 py-1.5 rounded-full bg-slate-50 dark:bg-[#061d12] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-emerald-800/40 text-xs font-medium text-slate-700 dark:text-zinc-200 transition-all flex items-center gap-1.5 shadow-2xs hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300"
+                  >
+                    {t("Emergency fund target?")}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleSendMessage(t("Can I afford a ₹80k laptop?"))}
                     className="px-3 py-1.5 rounded-full bg-slate-50 dark:bg-[#061d12] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-emerald-800/40 text-xs font-medium text-slate-700 dark:text-zinc-200 transition-all flex items-center gap-1.5 shadow-2xs hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300"
                   >
                     {t("Can I afford a ₹80k laptop?")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSendMessage(t("Why is my savings dropping?"))}
-                    className="px-3 py-1.5 rounded-full bg-slate-50 dark:bg-[#061d12] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-emerald-800/40 text-xs font-medium text-slate-700 dark:text-zinc-200 transition-all flex items-center gap-1.5 shadow-2xs hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300"
-                  >
-                    {t("Why is my savings dropping?")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleSendMessage(t("What is my safe-to-spend headroom today?"))
-                    }
-                    className="px-3 py-1.5 rounded-full bg-slate-50 dark:bg-[#061d12] hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-emerald-800/40 text-xs font-medium text-slate-700 dark:text-zinc-200 transition-all flex items-center gap-1.5 shadow-2xs hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300"
-                  >
-                    {t("Safe-to-spend headroom today?")}
                   </button>
                 </div>
 

@@ -289,6 +289,18 @@ def _extract_rupee_amount(query: str, default_amt: float) -> float:
 
 
 def handle_chat(request: AgentChatRequest, df: pd.DataFrame, lang: str = "en") -> AgentChatResponse:
+    if request.context_data and isinstance(request.context_data, dict):
+        ctx_txns = request.context_data.get("transactions")
+        if isinstance(ctx_txns, list) and len(ctx_txns) > 0:
+            df = pd.DataFrame(ctx_txns)
+            if "date" in df.columns:
+                df["date"] = pd.to_datetime(df["date"], errors="coerce")
+            df["amount"] = pd.to_numeric(df.get("amount", 0.0), errors="coerce").fillna(0.0)
+            if "type" not in df.columns:
+                df["type"] = df["amount"].apply(lambda v: "credit" if v > 0 else "debit")
+            df["amount"] = df["amount"].abs()
+            if "merchant" not in df.columns:
+                df["merchant"] = df.get("narration", "Transaction")
     raw_query = (request.query or "").strip()
     query = raw_query.lower()
     norm_lang = (lang or "en").strip().lower()[:2]
@@ -413,11 +425,22 @@ def handle_chat(request: AgentChatRequest, df: pd.DataFrame, lang: str = "en") -
                 f"90 दिवसांचा तुटीचा धोका **{shortfall_pct:.0f}%** आहे. तुमचा सुरक्षित बफर **₹{safe_to_spend:,.0f}** आहे."
             )
         else:
-            verdict = "safe with minimal adjustments" if shortfall_pct <= 15.0 else "tight on cashflow—prefer EMI over lump-sum"
-            draft_answer = (
-                f"For a **₹{amt:,.0f}** purchase split over **{months} months** (**₹{monthly_emi:,.0f}/mo**), your 90-day shortfall risk is **{shortfall_pct:.0f}%** ({verdict}). "
-                f"Against your current liquid balance of **₹{ledger['liquid_balance']:,.0f}** and recurring obligations of **₹{recurring_burden:,.0f}/mo**, your safe-to-spend headroom is **₹{safe_to_spend:,.0f}**."
-            )
+            monthly_surplus = max(0.0, ledger["monthly_net_savings"])
+            is_unaffordable = (monthly_emi > monthly_surplus and monthly_emi > safe_to_spend) or (amt > ledger["liquid_balance"] * 2.0 and monthly_emi > monthly_surplus)
+            effective_risk = max(shortfall_pct, 85.0) if is_unaffordable else (max(shortfall_pct, 45.0) if monthly_emi > monthly_surplus else shortfall_pct)
+            tool_outputs["computed"]["effective_risk_pct"] = effective_risk
+            tool_outputs["computed"]["monthly_surplus"] = monthly_surplus
+            if is_unaffordable:
+                draft_answer = (
+                    f"**Not safely affordable** on a **{months}-month** plan: a **₹{amt:,.0f}** purchase requires **₹{monthly_emi:,.0f}/mo**, "
+                    f"which exceeds both your monthly net surplus (**₹{monthly_surplus:,.0f}/mo**) and your current safe-to-spend headroom (**₹{safe_to_spend:,.0f}**; liquid balance **₹{ledger['liquid_balance']:,.0f}**), creating a **{effective_risk:.0f}%** shortfall risk."
+                )
+            else:
+                verdict = "safe with minimal adjustments" if effective_risk <= 15.0 else "tight on cashflow—trim discretionary spend first"
+                draft_answer = (
+                    f"For a **₹{amt:,.0f}** purchase split over **{months} months** (**₹{monthly_emi:,.0f}/mo**), your shortfall risk is **{effective_risk:.0f}%** ({verdict}). "
+                    f"Against your liquid balance of **₹{ledger['liquid_balance']:,.0f}** and monthly surplus of **₹{monthly_surplus:,.0f}/mo**, your safe-to-spend headroom is **₹{safe_to_spend:,.0f}**."
+                )
 
     # 3. Emergency fund doubt / how much reserve should I keep?
     elif any(k in query for k in ("emergency fund", "reserve", "safety net", "backup fund", "आपातकालीन निधि", "राखीव निधी")):

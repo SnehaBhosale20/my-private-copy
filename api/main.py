@@ -1444,7 +1444,7 @@ def chat_with_engine(
         df = _run_pipeline(effective_session_id)
         from src.agent.chat import handle_chat
         from api.schemas import AgentChatRequest
-        res = handle_chat(AgentChatRequest(query=query), df, lang=effective_lang)
+        res = handle_chat(AgentChatRequest(query=query, context_data=body.get("context_data")), df, lang=effective_lang)
         return res.model_dump(mode="json")
     analysis = app.state.engine.analyze(_user_data(effective_session_id))
     return {"analysis": analysis, "verified_claims": True}

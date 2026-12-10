@@ -2277,7 +2277,13 @@ export default function App() {
           "Accept-Language": currentLanguage,
           "X-Session-ID": sessionId,
         },
-        body: JSON.stringify({ query }),
+        body: JSON.stringify({
+          query,
+          context_data: {
+            transactions: transactionsList,
+            dashboard: dashboardData,
+          },
+        }),
       });
 
       if (res.ok) {
@@ -2299,16 +2305,76 @@ export default function App() {
       console.warn("API Chat fallback active:", err);
     }
 
-    // Live local ledger fallback computed directly from active transactionsList & dashboardData
-    const totalIncome = transactionsList
-      .filter((tx) => Number(tx.amount) > 0)
-      .reduce((acc, tx) => acc + Number(tx.amount), 0);
-    const totalExpense = transactionsList
-      .filter((tx) => Number(tx.amount) < 0)
-      .reduce((acc, tx) => acc + Math.abs(Number(tx.amount)), 0);
-    const liquidBal = dashboardData?.liquid_balance ?? Math.max(0, totalIncome - totalExpense);
+    // Full deterministic local ledger analyzer when backend is unreachable
+    const q = query.toLowerCase();
+    const credits = transactionsList.filter((tx) => Number(tx.amount) > 0);
+    const debits = transactionsList.filter((tx) => Number(tx.amount) < 0);
+    const totalIncome = credits.reduce((acc, tx) => acc + Number(tx.amount), 0);
+    const totalExpense = debits.reduce((acc, tx) => acc + Math.abs(Number(tx.amount)), 0);
+    const netSavings = totalIncome - totalExpense;
+    const savingsRate = totalIncome > 0 ? ((netSavings / totalIncome) * 100).toFixed(1) : "0.0";
+    const liquidBal = dashboardData?.liquid_balance ?? Math.max(0, netSavings);
     const lockedRes = dashboardData?.locked_reserve ?? 25000;
-    const replyText = `Based on your ${transactionsList.length} loaded transactions: total income is ₹${totalIncome.toLocaleString()}, total expenses are ₹${totalExpense.toLocaleString()}, and your safe liquid balance is ₹${liquidBal.toLocaleString()} (with ₹${lockedRes.toLocaleString()} reserve floor protected).`;
+    const safeHeadroom = Math.max(0, liquidBal - lockedRes);
+
+    const catMap = {};
+    const merchMap = {};
+    let largestTx = null;
+    for (const tx of debits) {
+      const amt = Math.abs(Number(tx.amount));
+      const cat = tx.category || "General";
+      const merch = tx.merchant || "Merchant";
+      catMap[cat] = (catMap[cat] || 0) + amt;
+      merchMap[merch] = (merchMap[merch] || 0) + amt;
+      if (!largestTx || amt > Math.abs(Number(largestTx.amount))) largestTx = tx;
+    }
+    const sortedCats = Object.entries(catMap).sort((a, b) => b[1] - a[1]);
+    const sortedMerch = Object.entries(merchMap).sort((a, b) => b[1] - a[1]);
+
+    let replyText = "";
+    if (/afford|laptop|buy|purchase|car|bike|phone|iphone|emi/.test(q)) {
+      const numMatch = q.match(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*(lakh|lac|k)?/);
+      let amt = numMatch ? parseFloat(numMatch[1].replace(/,/g, "")) : 80000;
+      if (numMatch?.[2] === "lakh" || numMatch?.[2] === "lac") amt *= 100000;
+      else if (numMatch?.[2] === "k") amt *= 1000;
+      const moMatch = q.match(/(\d+)\s*(?:month|months|mo)/);
+      const months = moMatch ? Math.max(1, parseInt(moMatch[1], 10)) : 6;
+      const emi = Math.round(amt / months);
+      const monthlySurplus = Math.max(0, netSavings);
+      if (emi > monthlySurplus && emi > safeHeadroom) {
+        replyText = `**Not safely affordable** on a **${months}-month** plan: a **₹${amt.toLocaleString()}** purchase requires **₹${emi.toLocaleString()}/mo**, which exceeds both your net surplus (**₹${monthlySurplus.toLocaleString()}**) and your safe-to-spend headroom (**₹${safeHeadroom.toLocaleString()}** after protecting your **₹${lockedRes.toLocaleString()}** reserve floor).`;
+      } else {
+        replyText = `For a **₹${amt.toLocaleString()}** purchase split over **${months} months** (**₹${emi.toLocaleString()}/mo**), it fits within your **₹${liquidBal.toLocaleString()}** liquid balance and **₹${safeHeadroom.toLocaleString()}** safe-to-spend headroom while keeping your **₹${lockedRes.toLocaleString()}** reserve floor protected.`;
+      }
+    } else if (/where|most|highest|top|biggest|largest|category|categories|dropping|why/.test(q)) {
+      const topCatStr = sortedCats.slice(0, 3).map(([c, v]) => `**${c}** (₹${v.toLocaleString()})`).join(", ");
+      const topMerchStr = sortedMerch.slice(0, 3).map(([m, v]) => `**${m}** (₹${v.toLocaleString()})`).join(", ");
+      const largestStr = largestTx
+        ? ` Largest single expense: **₹${Math.abs(Number(largestTx.amount)).toLocaleString()}** at **${largestTx.merchant}**.`
+        : "";
+      replyText = `Your highest spending categories are ${topCatStr || "N/A"}. Top merchants: ${topMerchStr || "N/A"}. Total outflow is **₹${totalExpense.toLocaleString()}** against **₹${totalIncome.toLocaleString()}** income (net savings: **₹${netSavings.toLocaleString()}**, **${savingsRate}%**).${largestStr}`;
+    } else if (/sip|invest|mutual fund|wealth/.test(q)) {
+      const surplus = Math.max(0, netSavings);
+      const suggestedSip = Math.round(surplus * 0.5);
+      replyText = `With your verified income of **₹${totalIncome.toLocaleString()}**, expenses of **₹${totalExpense.toLocaleString()}**, and net surplus of **₹${surplus.toLocaleString()}** (**${savingsRate}%** savings rate), you can safely start a monthly SIP of **₹${suggestedSip.toLocaleString()}/mo** (50% of surplus) while keeping **₹${safeHeadroom.toLocaleString()}** liquid and protecting your **₹${lockedRes.toLocaleString()}** emergency floor.`;
+    } else if (/emergency|reserve|safety net/.test(q)) {
+      const min3m = Math.round(totalExpense * 0.6 * 3);
+      const ideal6m = Math.round(totalExpense * 0.6 * 6);
+      replyText = `A strong emergency fund covers **3 to 6 months** of essential expenses: **₹${min3m.toLocaleString()}** (3-month minimum) to **₹${ideal6m.toLocaleString()}** (6-month ideal). Your current liquid balance is **₹${liquidBal.toLocaleString()}** with **₹${lockedRes.toLocaleString()}** locked as your floor.`;
+    } else if (/50-30-20|50 30 20|budget/.test(q)) {
+      replyText = `On your **₹${totalIncome.toLocaleString()}** income, the **50-30-20** target is **₹${Math.round(totalIncome * 0.5).toLocaleString()}** Needs, **₹${Math.round(totalIncome * 0.3).toLocaleString()}** Wants, and **₹${Math.round(totalIncome * 0.2).toLocaleString()}** Savings. Your current savings is **₹${netSavings.toLocaleString()}** (**${savingsRate}%**).`;
+    } else {
+      const tokens = q.split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !["how", "much", "did", "spend", "spent", "the", "for", "and", "with", "what", "total", "income", "expenses", "savings", "summary"].includes(w));
+      const matched = tokens.length
+        ? transactionsList.filter((tx) => tokens.some((tok) => `${tx.merchant} ${tx.category}`.toLowerCase().includes(tok)))
+        : [];
+      if (matched.length > 0 && !/summary|overview|income|savings|headroom|safe/.test(q)) {
+        const mTotal = matched.reduce((acc, tx) => acc + Math.abs(Number(tx.amount)), 0);
+        replyText = `Found **${matched.length}** transaction(s) matching **${matched[0].merchant}** totaling **₹${mTotal.toLocaleString()}** across your uploaded statement.`;
+      } else {
+        replyText = `Based on your **${transactionsList.length}** loaded transactions: total income is **₹${totalIncome.toLocaleString()}**, total expenses are **₹${totalExpense.toLocaleString()}**, net savings is **₹${netSavings.toLocaleString()}** (**${savingsRate}%**), and your safe-to-spend headroom is **₹${safeHeadroom.toLocaleString()}** (with **₹${lockedRes.toLocaleString()}** reserve floor protected).`;
+      }
+    }
 
     setMessages((prev) => [
       ...prev,

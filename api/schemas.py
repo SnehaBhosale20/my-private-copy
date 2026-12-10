@@ -148,6 +148,7 @@ class ReviewQueueResponse(BaseModel):
 class ReviewCorrectionRequest(BaseModel):
     transaction_id: str
     corrected_category: str
+    narration: Optional[str] = None
     
     @model_validator(mode="before")
     @classmethod

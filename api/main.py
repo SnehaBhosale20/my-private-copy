@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from ingestion import load_transactions, TransactionValidationError
-from categoriser import categorise_dataframe
+from categoriser import categorise_dataframe, categorise_transaction
 from recurring_detector import detect_recurring_payments, monthly_recurring_burden
 from health_ratios import monthly_summary, trend_flags
 from forecast_model import compute_daily_net_cashflow, forecast_forward, backtest
@@ -598,7 +598,19 @@ async def upload_statement(
     for row_number, row in enumerate(input_rows, start=2):
         try:
             transaction = _transaction_from_csv_row(row, row_number, effective_session_id)
-            accepted.append(transaction.model_dump(mode="json"))
+            tx_dict = transaction.model_dump(mode="json")
+            if not tx_dict.get("category") or str(tx_dict["category"]).lower() == "uncategorised":
+                cat, conf, needs_rev, why = categorise_transaction(tx_dict["narration"])
+                tx_dict["category"] = cat
+                tx_dict["category_confidence"] = float(conf)
+                tx_dict["needs_review"] = bool(needs_rev)
+                tx_dict["why_tooltip"] = why
+            else:
+                tx_dict["category_confidence"] = float(tx_dict.get("category_confidence") or 0.96)
+                tx_dict["needs_review"] = tx_dict["category_confidence"] < 0.60
+            tx_dict["merchant"] = tx_dict["narration"]
+            tx_dict["reviewed"] = False
+            accepted.append(tx_dict)
         except Exception as exc:
             errors = exc.errors() if hasattr(exc, "errors") else [{"message": str(exc)}]
             bad_rows.append({"row": row_number, "raw": row, "errors": errors})
@@ -1048,6 +1060,21 @@ def get_dashboard_data(
 
     user_txns = stored_transactions(effective_session_id) if effective_session_id != "demo" else []
     if user_txns:
+        repaired = []
+        for t in user_txns:
+            if not t.get("reviewed") and (
+                not t.get("category") or str(t.get("category")).lower() == "uncategorised"
+            ):
+                narr = str(t.get("merchant") or t.get("narration") or "")
+                cat, conf, needs_rev, why = categorise_transaction(narr)
+                t["category"] = cat
+                t["category_confidence"] = float(conf)
+                t["needs_review"] = bool(needs_rev)
+                t["why_tooltip"] = why
+                t.setdefault("merchant", narr)
+                repaired.append(t)
+        if repaired:
+            store_transactions(effective_session_id, repaired)
         total_credit = sum(float(t.get("amount", 0)) for t in user_txns if str(t.get("type", "")).lower() == "credit")
         total_debit = sum(float(t.get("amount", 0)) for t in user_txns if str(t.get("type", "")).lower() == "debit")
         latest_bal = next((float(t["balance"]) for t in reversed(user_txns) if t.get("balance") not in (None, 0, 0.0)), None)
@@ -1402,9 +1429,11 @@ def delete_my_data(
 @app.post("/api/live-add")
 def api_live_add(
     request: LiveTransactionRequest,
+    session_id: str | None = Query(default=None),
+    x_session_id: str | None = Header(default=None),
 ):
     """Direct alias for posting live transactions."""
-    return post_transaction(request)
+    return post_transaction(request, session_id=session_id, x_session_id=x_session_id)
 
 
 @app.get("/api/evidence-pack")
@@ -1770,19 +1799,19 @@ def get_review_queue(
 ):
     effective_session_id = _engine_session_id(session_id, x_session_id)
     df = _run_pipeline(effective_session_id)
-    # Find transactions that need review
     needs_review_df = df[df["needs_review"] == True].head(50)
 
     items = []
     for idx, row in needs_review_df.iterrows():
+        raw_id = row.get("id") if "id" in df.columns and pd.notna(row.get("id")) else str(idx)
         items.append(
             ReviewQueueItem(
-                transaction_id=str(idx),
-                description=row["merchant"],
-                amount=row["amount"],
+                transaction_id=str(raw_id),
+                description=str(row["merchant"]),
+                amount=float(row["amount"]),
                 date=row["date"].date(),
-                predicted_category=row.get("category", "Uncategorised"),
-                confidence_score=row.get("category_confidence", 0.0),
+                predicted_category=str(row.get("category", "Uncategorised")),
+                confidence_score=float(row.get("category_confidence", 0.0)),
                 state=DataState.needs_review
             )
         )
@@ -1798,12 +1827,35 @@ def correct_category(
     try:
         from src.categoriser import apply_correction_and_retrain
         effective_session_id = _engine_session_id(session_id, x_session_id)
-        df = _run_pipeline(effective_session_id)
-        try:
-            idx = int(request.transaction_id)
-            narration = df.loc[idx]["merchant"]
-        except (ValueError, KeyError):
-            narration = "UNKNOWN"
+        narration = str(request.narration or "UNKNOWN").strip() or "UNKNOWN"
+
+        saved_txns = stored_transactions(effective_session_id)
+        updated_records = []
+        for idx_s, tx in enumerate(saved_txns):
+            tx_key = str(tx.get("id") or idx_s)
+            if tx_key == str(request.transaction_id) or str(idx_s) == str(request.transaction_id):
+                narration = str(tx.get("merchant") or tx.get("narration") or "UNKNOWN")
+                tx["category"] = request.corrected_category
+                tx["category_confidence"] = 1.0
+                tx["needs_review"] = False
+                tx["reviewed"] = True
+                tx["why_tooltip"] = "verified by user"
+                updated_records.append(tx)
+
+        if updated_records:
+            store_transactions(effective_session_id, updated_records)
+        else:
+            df = _run_pipeline(effective_session_id)
+            if "id" in df.columns:
+                matched = df[df["id"].astype(str) == str(request.transaction_id)]
+                if not matched.empty:
+                    narration = str(matched.iloc[0]["merchant"])
+            if narration == "UNKNOWN":
+                try:
+                    idx = int(request.transaction_id)
+                    narration = str(df.loc[idx]["merchant"])
+                except (ValueError, KeyError):
+                    pass
 
         res = apply_correction_and_retrain(request.transaction_id, narration, request.corrected_category)
         return res
@@ -1812,10 +1864,15 @@ def correct_category(
 
 
 @app.post("/transactions", response_model=LiveTransactionResponse)
-def post_transaction(request: LiveTransactionRequest):
+def post_transaction(
+    request: LiveTransactionRequest,
+    session_id: str | None = Query(default=None),
+    x_session_id: str | None = Header(default=None),
+):
+    effective_session_id = _engine_session_id(session_id, x_session_id)
     try:
         from src.live_update import process_live_transaction
-        return process_live_transaction(request)
+        return process_live_transaction(request, session_id=effective_session_id)
     except ImportError:
         return LiveTransactionResponse(
             transaction_id=str(uuid.uuid4()),

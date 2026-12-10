@@ -2149,6 +2149,7 @@ export default function App() {
   const [simulatedAmount, setSimulatedAmount] = useState("450");
   const [simulatedType, setSimulatedType] = useState("Debit");
   const [feedNotification, setFeedNotification] = useState(null);
+  const [showSortedList, setShowSortedList] = useState(false);
 
   // Sync dark class on html document
   useEffect(() => {
@@ -2227,6 +2228,29 @@ export default function App() {
                 localStorage.setItem("spendshield_uploaded_transactions", JSON.stringify(data.transactions));
               } catch (_) {}
             }
+            try {
+              const rootBase = import.meta.env.DEV
+                ? "http://127.0.0.1:8000"
+                : "https://spendshield-tj9v.onrender.com";
+              const rqRes = await fetch(
+                `${rootBase}/categoriser/review-queue?session_id=${encodeURIComponent(sessionId)}`,
+                { headers: { "X-Session-ID": sessionId } }
+              );
+              if (rqRes.ok) {
+                const rqData = await rqRes.json();
+                const persistedItems = (rqData?.items || []).map((it) => ({
+                  id: it.transaction_id,
+                  narration: it.description,
+                  amount: Number(it.amount || 0),
+                  date: it.date || "Today",
+                  predictedCategory: it.predicted_category || "Uncategorised",
+                  confidence: Number(it.confidence_score || 0),
+                }));
+                if (sessionId !== "demo" || persistedItems.length > 0) {
+                  setReviewQueue(persistedItems);
+                }
+              }
+            } catch (_) {}
             setBackendStatus("connected");
           }
         } else {
@@ -2388,98 +2412,138 @@ export default function App() {
     ]);
   };
 
-  // Live Transaction Feed Simulation
+  // Live Transaction Feed Simulation (Persisted per User Account + Self-Learning)
   const handleSimulateTransaction = async (e) => {
     e.preventDefault();
     if (!simulatedNarration || !simulatedAmount) return;
 
+    const cleanNarr = simulatedNarration.trim();
     const amt = parseFloat(simulatedAmount);
-    let predicted = "Shopping";
-    let conf = 0.58;
+    const sessionId =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("spendshield-session-id") || "demo"
+        : "demo";
+    const rootBase = import.meta.env.DEV
+      ? "http://127.0.0.1:8000"
+      : "https://spendshield-tj9v.onrender.com";
+    const today = new Date().toISOString().split("T")[0];
+
+    let predicted = "Uncategorised";
+    let conf = 0.45;
+    let needsReview = true;
+    let savedTxId = `live-${Date.now()}`;
 
     try {
-      const sessionId = typeof window !== "undefined" ? window.localStorage.getItem("spendshield-session-id") || "demo" : "demo";
-      const today = new Date().toISOString().split("T")[0];
-      const res = await fetch(`/api/transactions?session_id=${encodeURIComponent(sessionId)}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Session-ID": sessionId,
-        },
-        body: JSON.stringify({
-          date: today,
-          narration: simulatedNarration,
-          amount: amt,
-          type: simulatedType || "debit",
-        }),
-      });
+      const res = await fetch(
+        `${rootBase}/transactions?session_id=${encodeURIComponent(sessionId)}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Session-ID": sessionId,
+          },
+          body: JSON.stringify({
+            transaction: {
+              description: cleanNarr,
+              amount: amt,
+              date: today,
+              transaction_type: (simulatedType || "debit").toLowerCase(),
+              category: null,
+            },
+          }),
+        }
+      );
 
       if (res.ok) {
         const data = await res.json();
-        const tx = data?.transaction;
-        if (tx && tx.category && tx.category !== "uncategorised") {
-          predicted = tx.category;
-          conf = tx.category_confidence || 0.88;
-        }
+        savedTxId = data?.transaction_id || savedTxId;
+        predicted = data?.categorised_as || "Uncategorised";
+        conf = typeof data?.confidence === "number" ? data.confidence : 0.45;
+        needsReview = data?.state === "needs_review";
       }
     } catch (err) {
-      console.warn("Backend transaction ingestion fallback:", err);
+      console.warn("Backend live transaction error:", err);
     }
 
-    const lower = simulatedNarration.toLowerCase();
-    if (
-      lower.includes("starbucks") ||
-      lower.includes("cafe") ||
-      lower.includes("food") ||
-      lower.includes("zomato")
-    ) {
-      predicted = "Food & Dining";
-      conf = 0.94;
-    } else if (
-      lower.includes("uber") ||
-      lower.includes("ola") ||
-      lower.includes("fuel")
-    ) {
-      predicted = "Commute";
-      conf = 0.88;
-    } else if (
-      lower.includes("emi") ||
-      lower.includes("loan") ||
-      lower.includes("hdfc")
-    ) {
-      predicted = "Debt Payment";
-      conf = 0.91;
-    }
+    const newLedgerRow = {
+      id: savedTxId,
+      date: today,
+      merchant: cleanNarr,
+      category: predicted,
+      amount: (simulatedType || "debit").toLowerCase() === "credit" ? Math.abs(amt) : -Math.abs(amt),
+      status: "Completed",
+      type: (simulatedType || "debit").toLowerCase(),
+    };
+    setTransactionsList((prev) => [newLedgerRow, ...prev]);
 
-    if (conf >= 0.85) {
+    if (!needsReview) {
       setFeedNotification(
-        `Auto-Approved: "${simulatedNarration}" categorised as "${predicted}" (${Math.round(
+        `Auto-Approved: "${cleanNarr}" categorised as "${predicted}" (${Math.round(
           conf * 100
-        )}% confidence).`
+        )}% confidence) & saved to your account.`
       );
     } else {
       const newItem = {
-        id: Date.now(),
-        narration: simulatedNarration,
+        id: savedTxId,
+        narration: cleanNarr,
         amount: amt,
-        date: "Today",
+        date: today,
         predictedCategory: predicted,
         confidence: conf,
       };
-      setReviewQueue((prev) => [newItem, ...prev]);
+      setReviewQueue((prev) => [newItem, ...prev.filter((x) => x.id !== savedTxId)]);
       setFeedNotification(
         `Low Confidence (${Math.round(
           conf * 100
-        )}%): Added "${simulatedNarration}" to the Review Queue below.`
+        )}%): Added "${cleanNarr}" to the Review Queue & saved to your account.`
       );
     }
 
+    setSimulatedNarration("");
     setSimulatedAmount("");
-    setTimeout(() => setFeedNotification(null), 4000);
+    setTimeout(() => setFeedNotification(null), 5000);
   };
 
-  const handleApproveCategory = (id) => {
+  const handleApproveCategory = async (id) => {
+    const targetItem = reviewQueue.find((item) => item.id === id);
+    const chosenCat = targetItem?.predictedCategory || "Shopping";
+    const sessionId =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("spendshield-session-id") || "demo"
+        : "demo";
+    const rootBase = import.meta.env.DEV
+      ? "http://127.0.0.1:8000"
+      : "https://spendshield-tj9v.onrender.com";
+
     setReviewQueue((prev) => prev.filter((item) => item.id !== id));
+    setTransactionsList((prev) =>
+      prev.map((tx) => (String(tx.id) === String(id) ? { ...tx, category: chosenCat } : tx))
+    );
+
+    try {
+      await fetch(
+        `${rootBase}/categoriser/correct?session_id=${encodeURIComponent(sessionId)}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Session-ID": sessionId,
+          },
+          body: JSON.stringify({
+            transaction_id: String(id),
+            corrected_category: chosenCat,
+          }),
+        }
+      );
+      if (targetItem?.narration) {
+        setFeedNotification(
+          `Trained & Saved! Future "${targetItem.narration}" transactions will automatically go under "${chosenCat}".`
+        );
+        setTimeout(() => setFeedNotification(null), 5000);
+      }
+    } catch (err) {
+      console.warn("Failed to persist category approval:", err);
+    }
   };
 
   const handleCorrectCategory = (id, newCat) => {
@@ -2488,6 +2552,47 @@ export default function App() {
         item.id === id ? { ...item, predictedCategory: newCat, confidence: 1.0 } : item
       )
     );
+  };
+
+  const handleEditSortedCategory = async (txId, merchantName, newCat) => {
+    if (!newCat) return;
+    const sessionId =
+      typeof window !== "undefined"
+        ? window.localStorage.getItem("spendshield-session-id") || "demo"
+        : "demo";
+    const rootBase = import.meta.env.DEV
+      ? "http://127.0.0.1:8000"
+      : "https://spendshield-tj9v.onrender.com";
+
+    setTransactionsList((prev) =>
+      prev.map((tx) =>
+        String(tx.id) === String(txId) ? { ...tx, category: newCat } : tx
+      )
+    );
+
+    try {
+      await fetch(
+        `${rootBase}/categoriser/correct?session_id=${encodeURIComponent(sessionId)}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Session-ID": sessionId,
+          },
+          body: JSON.stringify({
+            transaction_id: String(txId),
+            corrected_category: newCat,
+            narration: merchantName,
+          }),
+        }
+      );
+      setFeedNotification(
+        `Updated "${merchantName}" to "${newCat}" & saved to your account.`
+      );
+      setTimeout(() => setFeedNotification(null), 4500);
+    } catch (err) {
+      console.warn("Failed to update sorted transaction category:", err);
+    }
   };
 
   const NAV_TABS = [
@@ -4408,7 +4513,11 @@ export default function App() {
         );
       }
 
-      case "Review":
+      case "Review": {
+        const pendingIds = new Set(reviewQueue.map((r) => String(r.id)));
+        const sortedTransactions = transactionsList.filter(
+          (tx) => !pendingIds.has(String(tx.id))
+        );
         return (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
@@ -4561,10 +4670,18 @@ export default function App() {
                               >
                                 <option value="" disabled>{t("Change to...")}</option>
                                 <option value="Food & Dining">{t("Food & Dining")}</option>
-                                <option value="Shopping">{t("Shopping")}</option>
-                                <option value="Debt Payment">{t("Debt Payment")}</option>
                                 <option value="Groceries">{t("Groceries")}</option>
+                                <option value="Shopping">{t("Shopping")}</option>
+                                <option value="Transport">{t("Transport")}</option>
+                                <option value="Travel">{t("Travel")}</option>
                                 <option value="Utilities">{t("Utilities")}</option>
+                                <option value="Subscriptions">{t("Subscriptions")}</option>
+                                <option value="Housing">{t("Housing")}</option>
+                                <option value="Debt Payment">{t("Debt Payment")}</option>
+                                <option value="Health">{t("Health")}</option>
+                                <option value="Entertainment">{t("Entertainment")}</option>
+                                <option value="Income">{t("Income")}</option>
+                                <option value="Other">{t("Other")}</option>
                               </select>
                               <button
                                 onClick={() => handleApproveCategory(item.id)}
@@ -4581,8 +4698,95 @@ export default function App() {
                 </div>
               )}
             </div>
+
+            <div className="bg-white dark:bg-[#0a3622] rounded-3xl border border-gray-100 dark:border-emerald-800/40 p-6 sm:p-7 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.25)] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold tracking-tight text-zinc-900 dark:text-white">
+                    {t("Sorted Statement & Live Transactions")}
+                  </h2>
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                    {t("Auto-classified and verified transactions. Click Check Sorted List to inspect or edit any category.")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSortedList((prev) => !prev)}
+                  className="px-4 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors shadow-sm self-start sm:self-auto"
+                >
+                  {showSortedList
+                    ? `${t("Hide Sorted List")} (${sortedTransactions.length})`
+                    : `${t("Check Sorted List")} (${sortedTransactions.length})`}
+                </button>
+              </div>
+
+              {showSortedList && (
+                sortedTransactions.length === 0 ? (
+                  <div className="p-6 text-center rounded-2xl bg-gray-50 dark:bg-zinc-800/30 border border-dashed border-gray-200 dark:border-zinc-700 text-xs text-zinc-500">
+                    {t("No sorted transactions yet. Upload a bank statement or add a transaction above.")}
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto pt-2">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-gray-100 dark:border-emerald-800/40 text-zinc-400 uppercase tracking-wider font-bold">
+                          <th className="py-3 px-3">{t("Transaction Narration")}</th>
+                          <th className="py-3 px-3">{t("Date")}</th>
+                          <th className="py-3 px-3">{t("Amount")}</th>
+                          <th className="py-3 px-3">{t("Sorted Category")}</th>
+                          <th className="py-3 px-3 text-right">{t("Edit Category")}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100/70 dark:divide-white/5">
+                        {sortedTransactions.map((tx) => (
+                          <tr key={tx.id} className="hover:bg-gray-50/50 dark:hover:bg-zinc-800/20">
+                            <td className="py-3.5 px-3 font-bold text-zinc-900 dark:text-white">
+                              {tx.merchant}
+                            </td>
+                            <td className="py-3.5 px-3 text-zinc-500">{tx.date}</td>
+                            <td className="py-3.5 px-3 font-extrabold text-zinc-900 dark:text-white">
+                              ₹{Math.abs(Number(tx.amount || 0)).toLocaleString("en-IN")}
+                            </td>
+                            <td className="py-3.5 px-3">
+                              <span className="px-2.5 py-1 rounded-full font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px]">
+                                {t(tx.category || "General")}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-3 text-right">
+                              <select
+                                value={tx.category || ""}
+                                onChange={(e) =>
+                                  handleEditSortedCategory(tx.id, tx.merchant, e.target.value)
+                                }
+                                className="px-2.5 py-1 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                              >
+                                <option value="Food & Dining">{t("Food & Dining")}</option>
+                                <option value="Groceries">{t("Groceries")}</option>
+                                <option value="Shopping">{t("Shopping")}</option>
+                                <option value="Transport">{t("Transport")}</option>
+                                <option value="Travel">{t("Travel")}</option>
+                                <option value="Utilities">{t("Utilities")}</option>
+                                <option value="Subscriptions">{t("Subscriptions")}</option>
+                                <option value="Housing">{t("Housing")}</option>
+                                <option value="Debt Payment">{t("Debt Payment")}</option>
+                                <option value="Health">{t("Health")}</option>
+                                <option value="Entertainment">{t("Entertainment")}</option>
+                                <option value="Income">{t("Income")}</option>
+                                <option value="Other">{t("Other")}</option>
+                                <option value="General">{t("General")}</option>
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              )}
+            </div>
           </div>
         );
+      }
 
       default:
         return null;

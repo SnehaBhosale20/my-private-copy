@@ -7,12 +7,16 @@ import { Loader2, CheckCircle2, AlertTriangle, Plus, Activity, Info, Tag, Scale,
 const CATEGORIES = [
   "Income", "Housing", "Debt Payment", "Subscriptions", "Utilities",
   "Food & Dining", "Groceries", "Shopping", "Entertainment", "Transport",
-  "Travel", "Health", "Uncategorised"
+  "Travel", "Health", "Other", "Uncategorised"
 ];
 
 const fmt = (n) => `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 
 export default function ReviewQueueScreen({ sessionId }) {
+  const effectiveSessionId =
+    sessionId ||
+    (typeof window !== "undefined" ? window.localStorage.getItem("spendshield-session-id") : "") ||
+    "demo";
   const [queue, setQueue] = useState([]);
   const [calibration, setCalibration] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -27,7 +31,7 @@ export default function ReviewQueueScreen({ sessionId }) {
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
-    Promise.all([fetchReviewQueue(sessionId), fetchCalibration(sessionId)])
+    Promise.all([fetchReviewQueue(effectiveSessionId), fetchCalibration(effectiveSessionId)])
       .then(([queueRes, calibRes]) => {
         setQueue(queueRes.items || []);
         setCalibration(calibRes);
@@ -37,11 +41,11 @@ export default function ReviewQueueScreen({ sessionId }) {
         console.error(err);
         setLoading(false);
       });
-  }, [sessionId]);
+  }, [effectiveSessionId]);
 
   const handleCorrect = (id, newCategory) => {
     setRetrainingFeedback(null);
-    submitCategoryCorrection({ transaction_id: id, corrected_category: newCategory }, sessionId)
+    submitCategoryCorrection({ transaction_id: id, corrected_category: newCategory }, effectiveSessionId)
       .then((res) => {
         setRetrainingFeedback({ id, acc: res.new_accuracy });
         setQueue((prev) => prev.filter((item) => item.transaction_id !== id));
@@ -63,11 +67,14 @@ export default function ReviewQueueScreen({ sessionId }) {
         category: null
       }
     };
-    submitTransaction(payload).then((res) => {
+    submitTransaction(payload, effectiveSessionId).then((res) => {
       setLiveResult(res);
       setMerchant("");
       setAmount("");
       setAdding(false);
+      fetchReviewQueue(effectiveSessionId)
+        .then((qRes) => setQueue(qRes.items || []))
+        .catch(() => {});
     }).catch(err => {
       console.error(err);
       setAdding(false);
@@ -197,12 +204,18 @@ export default function ReviewQueueScreen({ sessionId }) {
                 <p className="text-sm text-slate-600 mt-1">
                   Categorised as <strong>{liveResult.categorised_as}</strong> (Confidence: {Math.round(liveResult.confidence * 100)}%).
                 </p>
-                <div className="mt-3 flex items-center gap-2">
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {liveResult.state === "needs_review" ? (
+                    <span className="px-2.5 py-1 bg-amber-100 border border-amber-200 rounded text-xs font-semibold text-amber-800 shadow-sm">
+                      Low Confidence - Added to Review Queue & Saved to Your Account
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-1 bg-emerald-100 border border-emerald-200 rounded text-xs font-semibold text-emerald-800 shadow-sm">
+                      High Confidence - Auto-Approved & Saved (Skipped Review Queue)
+                    </span>
+                  )}
                   <span className="px-2.5 py-1 bg-white border border-emerald-100 rounded text-xs font-medium text-emerald-800 shadow-sm">
-                    Twin Model Recalculated
-                  </span>
-                  <span className="px-2.5 py-1 bg-white border border-emerald-100 rounded text-xs font-medium text-emerald-800 shadow-sm">
-                    Simulator Updated
+                    Saved to Account Vault
                   </span>
                 </div>
                 {liveResult.updated_simulation && (
